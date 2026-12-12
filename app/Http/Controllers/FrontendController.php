@@ -394,12 +394,26 @@ class FrontendController extends Controller
     public function tag(string $slug)
     {
         if (\App\Support\SiteContext::isGorod()) {
+            try {
+                $tag = \App\Models\WordPress\Term::where('slug', $slug)
+                    ->whereHas('taxonomy', fn ($q) => $q->where('taxonomy', 'post_tag'))
+                    ->first();
+            } catch (\Throwable $e) {
+                report($e);
+
+                return $this->notFound();
+            }
+
+            if (! $tag) {
+                return $this->notFound();
+            }
+
             $page = max(1, (int) request('page', 1));
             $perPage = 10;
             $total = \App\Support\GorodJournal::tagCount($slug);
 
             return view('frontend.gorod.category', [
-                'title' => $slug,
+                'title' => $tag->name,
                 'path' => $slug,
                 'pagerBase' => url('/tag/' . $slug . '/'),
                 'posts' => \App\Support\GorodJournal::byTag($slug, $perPage, $page),
@@ -497,12 +511,25 @@ class FrontendController extends Controller
     public function author($id)
     {
         if (\App\Support\SiteContext::isGorod()) {
+            try {
+                $author = \App\Models\WordPress\User::find($id);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return $this->notFound();
+            }
+
+            if (! $author) {
+                return $this->notFound();
+            }
+
             $page = max(1, (int) request('page', 1));
             $perPage = 10;
             $total = \App\Support\GorodJournal::authorCount($id);
+            $name = trim((string) ($author->display_name ?: $author->user_nicename));
 
             return view('frontend.gorod.category', [
-                'title' => 'автор',
+                'title' => $name !== '' ? $name : 'автор',
                 'path' => 'author/' . $id,
                 'pagerBase' => url('/author/' . $id . '/'),
                 'posts' => \App\Support\GorodJournal::byAuthor($id, $perPage, $page),

@@ -33,6 +33,7 @@ class GorodPublicLayoutTest extends TestCase
         $response->assertSee('gorod-magazine.css', false);
         $response->assertDontSee('Нота Миру', false);
         $response->assertSee('noindex, nofollow', false);
+        $response->assertSee('rel="canonical" href="https://notame.pro/"', false);
         $response->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
     }
 
@@ -246,6 +247,16 @@ class GorodPublicLayoutTest extends TestCase
             $table->integer('object_id');
             $table->integer('term_taxonomy_id');
         });
+        $schema->create('wp_users', function ($table) {
+            $table->integer('ID');
+            $table->string('display_name')->nullable();
+            $table->string('user_nicename')->nullable();
+        });
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_users')->insert([
+            'ID' => 7,
+            'display_name' => 'Кира',
+            'user_nicename' => 'kira',
+        ]);
 
         \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_terms')->insert([
             'term_id' => 1,
@@ -309,14 +320,31 @@ class GorodPublicLayoutTest extends TestCase
 
         $this->get('https://notame.pro/tag/moda/?page=2')
             ->assertOk()
+            ->assertSee('<title>Мода</title>', false)
+            ->assertSee('rel="canonical" href="https://notame.pro/tag/moda/?page=2"', false)
             ->assertSee('Материал 2', false)
             ->assertSee('/tag/moda/?page=1', false)
             ->assertDontSee('/category/moda/', false);
 
         $this->get('https://notame.pro/author/7/?page=2')
             ->assertOk()
+            ->assertSee('<title>Кира</title>', false)
             ->assertSee('Материал 2', false)
             ->assertSee('/author/7/?page=1', false);
+
+        $this->get('https://notame.pro/author/999/')
+            ->assertNotFound();
+
+        $this->get('https://notame.pro/search?s=Материал&page=2')
+            ->assertOk()
+            ->assertSee('rel="canonical" href="https://notame.pro/search/?page=2&amp;s=', false);
+
+        $quoted = $this->get('https://notame.pro/tag/%22%3E%3Csvg');
+        $quoted->assertNotFound();
+        preg_match('/rel="canonical" href="([^"]*)"/', $quoted->getContent(), $quotedCanonical);
+        $this->assertNotSame('', $quotedCanonical[1] ?? '');
+        $this->assertStringNotContainsString('"><', $quotedCanonical[1] ?? '');
+        $this->assertStringNotContainsString('href="https://notame.pro/tag/">', $quoted->getContent());
 
         $this->get('https://notame.pro/archive/2024/?page=2')
             ->assertOk()

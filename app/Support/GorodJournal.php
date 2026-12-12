@@ -74,12 +74,13 @@ class GorodJournal
 
     public static function canonicalUrl(?string $url = null): string
     {
+        $explicit = $url !== null;
         $url = $url ?: url()->current();
         $parts = parse_url($url);
         $path = (string) ($parts['path'] ?? '/');
-        if ($path === '' || $path === '/') {
-            return rtrim($url, '/') ?: $url;
-        }
+        $query = $explicit
+            ? (string) ($parts['query'] ?? '')
+            : (string) (request()->getQueryString() ?? '');
 
         $base = '';
         if (! empty($parts['scheme']) && ! empty($parts['host'])) {
@@ -89,7 +90,17 @@ class GorodJournal
             }
         }
 
-        return $base . rtrim($path, '/') . '/';
+        if ($path === '' || $path === '/') {
+            $canonical = ($base !== '' ? $base : rtrim((string) preg_replace('/\?.*/', '', $url), '/')) . '/';
+        } else {
+            $canonical = $base . rtrim($path, '/') . '/';
+        }
+
+        if ($query !== '') {
+            $canonical .= '?' . $query;
+        }
+
+        return $canonical;
     }
 
     public static function imageUrl(?Post $post): ?string
