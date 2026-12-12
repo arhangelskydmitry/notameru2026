@@ -2,6 +2,7 @@
 
 @section('title', $post->post_title . ' — GOROD MAGAZINE')
 @section('description', \App\Support\GorodJournal::excerpt($post, 160))
+@section('canonical', \App\Support\GorodJournal::postUrl($post))
 
 @section('content')
 @php

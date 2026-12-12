@@ -59,10 +59,10 @@ class GorodJournal
         $date = $post->post_date;
 
         if ($slug === '' || ! $date) {
-            return url('/' . $post->post_name);
+            return self::menuUrl('/' . $post->post_name);
         }
 
-        return url(sprintf(
+        return self::menuUrl(sprintf(
             '/%s/%s/%s/%s/%s/',
             $slug,
             $date->format('Y'),
@@ -70,6 +70,26 @@ class GorodJournal
             $date->format('d'),
             $post->post_name
         ));
+    }
+
+    public static function canonicalUrl(?string $url = null): string
+    {
+        $url = $url ?: url()->current();
+        $parts = parse_url($url);
+        $path = (string) ($parts['path'] ?? '/');
+        if ($path === '' || $path === '/') {
+            return rtrim($url, '/') ?: $url;
+        }
+
+        $base = '';
+        if (! empty($parts['scheme']) && ! empty($parts['host'])) {
+            $base = $parts['scheme'] . '://' . $parts['host'];
+            if (! empty($parts['port'])) {
+                $base .= ':' . $parts['port'];
+            }
+        }
+
+        return $base . rtrim($path, '/') . '/';
     }
 
     public static function imageUrl(?Post $post): ?string
@@ -157,6 +177,7 @@ class GorodJournal
         return self::query(fn () => Post::publiclyVisible()
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->orderBy('ID', 'desc')
             ->limit($limit)
             ->get());
     }
@@ -168,6 +189,7 @@ class GorodJournal
                 ->whereHas('categories.term', fn ($q) => $q->where('slug', $slug))
                 ->with(['categories.term', 'tags.term', 'meta'])
                 ->orderBy('post_date', 'desc')
+                ->orderBy('ID', 'desc')
                 ->skip(max(0, ($page - 1) * $limit))
                 ->limit($limit)
                 ->get();
@@ -191,6 +213,7 @@ class GorodJournal
             ->whereHas('tags.term', fn ($q) => $q->where('slug', $slug))
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->orderBy('ID', 'desc')
             ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
@@ -213,6 +236,7 @@ class GorodJournal
             ->where('post_author', $id)
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->orderBy('ID', 'desc')
             ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
@@ -233,6 +257,7 @@ class GorodJournal
             ->whereDate('post_date', $date)
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->orderBy('ID', 'desc')
             ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
@@ -274,6 +299,7 @@ class GorodJournal
         return self::query(fn () => self::searchQuery($query)
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->orderBy('ID', 'desc')
             ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
@@ -301,7 +327,8 @@ class GorodJournal
     {
         $query = Post::publiclyVisible()
             ->with(['categories.term', 'tags.term', 'meta'])
-            ->orderBy('post_date', 'desc');
+            ->orderBy('post_date', 'desc')
+            ->orderBy('ID', 'desc');
         if ($year) {
             $query->whereYear('post_date', $year);
         }

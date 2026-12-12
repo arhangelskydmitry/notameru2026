@@ -118,10 +118,10 @@ class RssController extends Controller
             $xml .= '<title>' . $this->escapeXml($post->post_title) . '</title>' . "\n";
             
             // Ссылка
-            $xml .= '<link>' . route('post', $post->post_name) . '</link>' . "\n";
+            $xml .= '<link>' . $this->itemUrl($post) . '</link>' . "\n";
             
             // GUID
-            $xml .= '<guid isPermaLink="true">' . route('post', $post->post_name) . '</guid>' . "\n";
+            $xml .= '<guid isPermaLink="true">' . $this->itemUrl($post) . '</guid>' . "\n";
             
             // Дата публикации
             $xml .= '<pubDate>' . $post->post_date->format('D, d M Y H:i:s O') . '</pubDate>' . "\n";
@@ -171,7 +171,7 @@ class RssController extends Controller
         foreach ($posts as $post) {
             $xml .= '<item>' . "\n";
 
-            $postUrl = route('post', $post->post_name);
+            $postUrl = $this->itemUrl($post);
             $description = $post->post_excerpt ?: $this->getExcerpt($post->post_content, 220);
             $description = preg_replace('/\s+/', ' ', trim(strip_tags($description)));
             $authorName = $post->author->display_name ?? 'Редакция Нота Миру';
@@ -246,10 +246,10 @@ class RssController extends Controller
         $xml .= '<title>' . $this->escapeXml($post->post_title) . '</title>' . "\n";
         
         // Ссылка
-        $xml .= '<link>' . route('post', $post->post_name) . '</link>' . "\n";
+        $xml .= '<link>' . $this->itemUrl($post) . '</link>' . "\n";
         
         // GUID
-        $xml .= '<guid isPermaLink="true">' . route('post', $post->post_name) . '</guid>' . "\n";
+        $xml .= '<guid isPermaLink="true">' . $this->itemUrl($post) . '</guid>' . "\n";
         
         // Дата публикации
         $xml .= '<pubDate>' . $post->post_date->format('D, d M Y H:i:s O') . '</pubDate>' . "\n";
@@ -643,7 +643,12 @@ class RssController extends Controller
     private function feedPosts(callable $query)
     {
         try {
-            return $query();
+            $posts = $query();
+            if ($posts instanceof \Illuminate\Database\Eloquent\Collection) {
+                $posts->loadMissing(['categories.term', 'author']);
+            }
+
+            return $posts;
         } catch (\Throwable $e) {
             if (\App\Support\SiteContext::isGorod()) {
                 report($e);
@@ -653,6 +658,15 @@ class RssController extends Controller
 
             throw $e;
         }
+    }
+
+    private function itemUrl($post): string
+    {
+        if (\App\Support\SiteContext::isGorod()) {
+            return \App\Support\GorodJournal::postUrl($post);
+        }
+
+        return route('post', $post->post_name);
     }
 
     private function channelBaseUrl(): string
@@ -701,10 +715,10 @@ class RssController extends Controller
             $xml .= '<title>' . $this->escapeXml($post->post_title) . '</title>' . "\n";
             
             // Ссылка на десктопную версию
-            $xml .= '<link>' . route('post', $post->post_name) . '</link>' . "\n";
+            $xml .= '<link>' . $this->itemUrl($post) . '</link>' . "\n";
             
             // Ссылка на мобильную версию (опционально)
-            $xml .= '<pdalink>' . route('post', $post->post_name) . '</pdalink>' . "\n";
+            $xml .= '<pdalink>' . $this->itemUrl($post) . '</pdalink>' . "\n";
             
             // Описание (краткое содержание)
             $description = $post->post_excerpt ?: $this->getExcerpt($post->post_content, 200);
@@ -771,7 +785,7 @@ class RssController extends Controller
             $xml .= '<title>' . $this->escapeXml($post->post_title) . '</title>' . "\n";
             
             // Ссылка
-            $xml .= '<link>' . route('post', $post->post_name) . '</link>' . "\n";
+            $xml .= '<link>' . $this->itemUrl($post) . '</link>' . "\n";
             
             // Дата публикации
             $xml .= '<pubDate>' . $post->post_date->format('D, d M Y H:i:s O') . '</pubDate>' . "\n";

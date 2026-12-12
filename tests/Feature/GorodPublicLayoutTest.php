@@ -40,7 +40,8 @@ class GorodPublicLayoutTest extends TestCase
     {
         $this->get('https://notame.pro/category/moda-stile/')
             ->assertOk()
-            ->assertSee('мода и стиль', false);
+            ->assertSee('мода и стиль', false)
+            ->assertSee('rel="canonical" href="https://notame.pro/category/moda-stile/"', false);
 
         $this->get('https://notame.pro/category/svetskaya-hronika/interview/')
             ->assertOk()
@@ -285,6 +286,27 @@ class GorodPublicLayoutTest extends TestCase
             \App\Support\GorodJournal::search('Материал', 15, 2)->pluck('post_title')->all()
         );
 
+        $tied = [];
+        for ($i = 201; $i <= 212; $i++) {
+            $tied[] = [
+                'ID' => $i,
+                'post_author' => 9,
+                'post_date' => '2024-07-01 10:00:00',
+                'post_content' => 'Ничья ' . $i,
+                'post_title' => 'Ничья ' . $i,
+                'post_excerpt' => 'Ничья ' . $i,
+                'post_status' => 'publish',
+                'post_name' => 'tie-' . $i,
+                'post_type' => 'post',
+            ];
+        }
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_posts')->insert($tied);
+        $pageOne = \App\Support\GorodJournal::byAuthor(9, 10, 1)->pluck('ID')->all();
+        $pageTwo = \App\Support\GorodJournal::byAuthor(9, 10, 2)->pluck('ID')->all();
+        $this->assertSame([212, 211, 210, 209, 208, 207, 206, 205, 204, 203], $pageOne);
+        $this->assertSame([202, 201], $pageTwo);
+        $this->assertSame([], array_values(array_intersect($pageOne, $pageTwo)));
+
         $this->get('https://notame.pro/tag/moda/?page=2')
             ->assertOk()
             ->assertSee('Материал 2', false)
@@ -343,7 +365,7 @@ class GorodPublicLayoutTest extends TestCase
         $post->setRelation('categories', collect());
 
         $uncategorizedUrl = \App\Support\GorodJournal::postUrl($post);
-        $this->assertStringEndsWith('/bez-rubriki', $uncategorizedUrl);
+        $this->assertStringEndsWith('/bez-rubriki/', $uncategorizedUrl);
         $this->assertStringNotContainsString('uncategorized', $uncategorizedUrl);
 
         $category = new \App\Models\WordPress\Term();
@@ -352,10 +374,13 @@ class GorodPublicLayoutTest extends TestCase
         $taxonomy->setRelation('term', $category);
         $post->setRelation('categories', collect([$taxonomy]));
 
-        $categorizedUrl = rtrim(\App\Support\GorodJournal::postUrl($post), '/');
         $this->assertStringEndsWith(
-            '/moda-stile/' . now()->format('Y/m/d') . '/bez-rubriki',
-            $categorizedUrl
+            '/moda-stile/' . now()->format('Y/m/d') . '/bez-rubriki/',
+            \App\Support\GorodJournal::postUrl($post)
+        );
+        $this->assertStringEndsWith(
+            '/category/moda-stile/',
+            \App\Support\GorodJournal::canonicalUrl('http://localhost/category/moda-stile')
         );
     }
 
@@ -433,10 +458,17 @@ class GorodPublicLayoutTest extends TestCase
             'post_type' => 'post',
         ]);
 
-        $this->get('https://notame.pro/bez-rubriki')
+        $this->get('https://notame.pro/bez-rubriki/')
             ->assertOk()
             ->assertSee('Материал без рубрики', false)
+            ->assertSee('rel="canonical" href="https://notame.pro/bez-rubriki/"', false)
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+
+        $feed = $this->get('https://notame.pro/feed');
+        $feed->assertOk();
+        $feed->assertSee('<link>', false);
+        $feed->assertSee('/bez-rubriki/</link>', false);
+        $feed->assertDontSee('<link>https://notame.pro/bez-rubriki</link>', false);
 
         $this->get('https://notame.pro/uncategorized/2024/03/04/bez-rubriki/')
             ->assertOk()
