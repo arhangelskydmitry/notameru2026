@@ -2,10 +2,9 @@
 
 namespace App\Models\WordPress;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-class Term extends Model
+class Term extends BaseModel
 {
     protected $table = 'wp_terms';
     protected $primaryKey = 'term_id';

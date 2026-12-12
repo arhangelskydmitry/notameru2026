@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="ru">
 <head>
-    <title>@yield('title', 'Админ панель') - Нота Миру</title>
+    <title>@yield('title', 'Админ панель') - {{ site_name() }}</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="{{ site_robots('noindex, nofollow') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700,800,900" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -124,7 +125,7 @@
 <div class="wrapper d-flex align-items-stretch">
     <nav id="sidebar">
         <div class="sidebar-header">
-            <img src="{{ asset('images/logo.png') }}" alt="Нота Миру" class="logo mb-3">
+            <img src="{{ asset('images/logo.png') }}" alt="{{ site_name() }}" class="logo mb-3">
             <h3 class="text-center" style="font-family: 'Poppins', sans-serif; font-weight: 300; letter-spacing: 2px; color: #333;">УПРАВЛЕНИЕ</h3>
         </div>
 
@@ -258,7 +259,7 @@
         <div class="p-3 text-center">
             <p class="small text-muted">
                 Copyright &copy; {{ date('Y') }}<br>
-                Нота Миру
+                {{ site_name() }}
             </p>
         </div>
     </nav>

@@ -19,6 +19,11 @@ class SitemapController extends Controller
      */
     public function index()
     {
+        if (\App\Support\SiteContext::shouldNoIndex()) {
+            return response('Not Found', 404)
+                ->header('Content-Type', 'text/plain');
+        }
+
         if ($this->hasStaticSitemap()) {
             return response(File::get($this->getStaticSitemapPath()))
                 ->header('Content-Type', 'application/xml');
@@ -85,6 +90,14 @@ class SitemapController extends Controller
      */
     public function generateAndStoreSitemap(): string
     {
+        if (\App\Support\SiteContext::shouldNoIndex()) {
+            if (File::exists($this->getStaticSitemapPath())) {
+                File::delete($this->getStaticSitemapPath());
+            }
+
+            return '';
+        }
+
         $sitemap = $this->generateSitemap();
         File::put($this->getStaticSitemapPath(), $sitemap);
 
@@ -288,13 +301,21 @@ class SitemapController extends Controller
      */
     public function robots()
     {
+        if (\App\Support\SiteContext::shouldNoIndex()) {
+            $content = "User-agent: *\n";
+            $content .= "Disallow: /\n";
+
+            return response($content)
+                ->header('Content-Type', 'text/plain');
+        }
+
         $content = "User-agent: *\n";
         $content .= "Allow: /\n";
         $content .= "Disallow: /notaadmin/\n";
         $content .= "Disallow: /vendor/\n";
         $content .= "\n";
         $content .= "Sitemap: " . url('/sitemap.xml') . "\n";
-        
+
         return response($content)
             ->header('Content-Type', 'text/plain');
     }

@@ -10,7 +10,7 @@
                     <div class="row align-items-center">
                         <div class="col-md-8">
                             <h1 class="mb-2"><i class="fas fa-tachometer-alt"></i> Панель управления</h1>
-                            <p class="mb-0 opacity-75">Добро пожаловать в систему управления Нота Миру</p>
+                            <p class="mb-0 opacity-75">Добро пожаловать в систему управления {{ site_name() }}</p>
                         </div>
                         <div class="col-md-4 text-end">
                             <div class="mb-2">

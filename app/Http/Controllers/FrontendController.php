@@ -96,6 +96,24 @@ class FrontendController extends Controller
      */
     public function index()
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            $latest = \App\Support\GorodJournal::latest(12);
+            $blocks = [];
+            foreach ((array) config('gorod.homepage_blocks', []) as $block) {
+                $blocks[] = [
+                    'title' => $block['title'],
+                    'slug' => $block['slug'],
+                    'posts' => \App\Support\GorodJournal::byCategory($block['slug'], 9),
+                ];
+            }
+
+            return view('frontend.gorod.index', [
+                'featured' => $latest->take(4),
+                'ticker' => $latest->take(10),
+                'blocks' => $blocks,
+            ]);
+        }
+
         // Получаем общее количество постов
         $totalPosts = Post::publiclyVisible()->count();
         
@@ -191,10 +209,17 @@ class FrontendController extends Controller
         }
 
         // Сначала пробуем найти как пост
-        $post = Post::publiclyVisible()
-            ->where('post_name', $slug)
-            ->with(['author', 'categories.term', 'tags.term', 'meta'])
-            ->first();
+        try {
+            $post = Post::publiclyVisible()
+                ->where('post_name', $slug)
+                ->with(['author', 'categories.term', 'tags.term', 'meta'])
+                ->first();
+        } catch (\Throwable $e) {
+            if (\App\Support\SiteContext::isGorod()) {
+                return $this->notFound();
+            }
+            throw $e;
+        }
         
         // Если не нашли пост, ищем страницу
         if (!$post) {
@@ -205,10 +230,17 @@ class FrontendController extends Controller
                 ->first();
             
             if ($page) {
+                if (\App\Support\SiteContext::isGorod()) {
+                    return view('frontend.gorod.page', [
+                        'title' => $page->post_title,
+                        'page' => $page,
+                    ]);
+                }
+
                 return view('frontend.page', compact('page'));
             }
-            
-            abort(404);
+
+            return \App\Support\SiteContext::isGorod() ? $this->notFound() : abort(404);
         }
         
         // Записываем просмотр
@@ -229,6 +261,10 @@ class FrontendController extends Controller
                 ->get();
         }
         
+        if (\App\Support\SiteContext::isGorod()) {
+            return view('frontend.gorod.post', compact('post', 'relatedPosts'));
+        }
+
         return view('frontend.post', compact('post', 'relatedPosts'));
     }
 
@@ -238,22 +274,33 @@ class FrontendController extends Controller
      */
     public function legacyPost(string $category, string $year, string $month, string $day, string $slug)
     {
-        $post = Post::publiclyVisible()
-            ->where('post_name', $slug)
-            ->whereDate('post_date', sprintf('%s-%s-%s', $year, $month, $day))
-            ->with(['categories.term'])
-            ->first();
+        try {
+            $post = Post::publiclyVisible()
+                ->where('post_name', $slug)
+                ->whereDate('post_date', sprintf('%s-%s-%s', $year, $month, $day))
+                ->with(['categories.term'])
+                ->first();
+        } catch (\Throwable $e) {
+            if (\App\Support\SiteContext::isGorod()) {
+                return $this->notFound();
+            }
+            throw $e;
+        }
 
         if (! $post) {
-            abort(404);
+            return \App\Support\SiteContext::isGorod() ? $this->notFound() : abort(404);
         }
 
         $matchesCategory = $post->categories->contains(function ($taxonomy) use ($category) {
             return optional($taxonomy->term)->slug === $category;
         });
 
+        if (! $matchesCategory && $category === 'uncategorized' && $post->categories->isEmpty()) {
+            $matchesCategory = true;
+        }
+
         if (! $matchesCategory) {
-            abort(404);
+            return \App\Support\SiteContext::isGorod() ? $this->notFound() : abort(404);
         }
 
         return $this->post($slug);
@@ -262,8 +309,37 @@ class FrontendController extends Controller
     /**
      * Архив категории
      */
-    public function category(string $slug)
+    public function category(string $slug, ?string $child = null)
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            if ($child) {
+                if (! \App\Support\GorodJournal::nestedSectionKnown($slug, $child)) {
+                    return $this->notFound();
+                }
+            } elseif (! \App\Support\GorodJournal::sectionKnown($slug)) {
+                return $this->notFound();
+            }
+
+            $sectionSlug = $child ?: $slug;
+
+            $page = max(1, (int) request('page', 1));
+            $perPage = 10;
+            $posts = \App\Support\GorodJournal::byCategory($sectionSlug, $perPage, $page);
+            $total = \App\Support\GorodJournal::categoryCount($sectionSlug);
+
+            return view('frontend.gorod.category', [
+                'title' => \App\Support\GorodJournal::sectionTitle($sectionSlug),
+                'path' => $child ? $slug . '/' . $child : $slug,
+                'posts' => $posts,
+                'page' => $page,
+                'pages' => max(1, (int) ceil($total / $perPage)),
+            ]);
+        }
+
+        if ($child) {
+            abort(404);
+        }
+
         $category = TermTaxonomy::where('taxonomy', 'category')
             ->whereHas('term', function($q) use ($slug) {
                 $q->where('slug', $slug);
@@ -317,6 +393,35 @@ class FrontendController extends Controller
      */
     public function tag(string $slug)
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            try {
+                $tag = \App\Models\WordPress\Term::where('slug', $slug)
+                    ->whereHas('taxonomy', fn ($q) => $q->where('taxonomy', 'post_tag'))
+                    ->first();
+            } catch (\Throwable $e) {
+                report($e);
+
+                return $this->notFound();
+            }
+
+            if (! $tag) {
+                return $this->notFound();
+            }
+
+            $page = max(1, (int) request('page', 1));
+            $perPage = 10;
+            $total = \App\Support\GorodJournal::tagCount($slug);
+
+            return view('frontend.gorod.category', [
+                'title' => $tag->name,
+                'path' => $slug,
+                'pagerBase' => url('/tag/' . $slug . '/'),
+                'posts' => \App\Support\GorodJournal::byTag($slug, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
+            ]);
+        }
+
         $tag = TermTaxonomy::where('taxonomy', 'post_tag')
             ->whereHas('term', function($q) use ($slug) {
                 $q->where('slug', $slug);
@@ -367,6 +472,19 @@ class FrontendController extends Controller
     {
         $query = trim((string) ($request->get('q', $request->get('s', ''))));
 
+        if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 15;
+            $total = \App\Support\GorodJournal::searchCount($query);
+
+            return view('frontend.gorod.search', [
+                'posts' => \App\Support\GorodJournal::search($query, $perPage, $page),
+                'query' => $query,
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
+            ]);
+        }
+
         if ($query === '') {
             return view('frontend.search', [
                 'posts' => collect(),
@@ -392,6 +510,33 @@ class FrontendController extends Controller
      */
     public function author($id)
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            try {
+                $author = \App\Models\WordPress\User::find($id);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return $this->notFound();
+            }
+
+            if (! $author) {
+                return $this->notFound();
+            }
+
+            $page = max(1, (int) request('page', 1));
+            $perPage = 10;
+            $total = \App\Support\GorodJournal::authorCount($id);
+            $name = trim((string) ($author->display_name ?: $author->user_nicename));
+
+            return view('frontend.gorod.category', [
+                'title' => $name !== '' ? $name : 'автор',
+                'path' => 'author/' . $id,
+                'pagerBase' => url('/author/' . $id . '/'),
+                'posts' => \App\Support\GorodJournal::byAuthor($id, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
+            ]);
+        }
         $author = \App\Models\WordPress\User::findOrFail($id);
         
         $posts = Post::publiclyVisible()
@@ -415,6 +560,13 @@ class FrontendController extends Controller
             ->with(['author'])
             ->firstOrFail();
         
+        if (\App\Support\SiteContext::isGorod()) {
+            return view('frontend.gorod.page', [
+                'title' => $page->post_title,
+                'page' => $page,
+            ]);
+        }
+
         return view('frontend.page', compact('page'));
     }
 
@@ -423,6 +575,14 @@ class FrontendController extends Controller
      */
     public function editorialContacts()
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            return view('frontend.gorod.editorial');
+        }
+
+        if (request()->is('redakciya')) {
+            return $this->post('redakciya');
+        }
+
         return view('frontend.editorial');
     }
 
@@ -431,6 +591,9 @@ class FrontendController extends Controller
      */
     public function advertising()
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            return $this->notFound();
+        }
         $placements = [
             [
                 'zone' => 'header',
@@ -556,6 +719,21 @@ class FrontendController extends Controller
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             abort(404);
         }
+
+        if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 20;
+            $total = \App\Support\GorodJournal::dateCount($date);
+
+            return view('frontend.gorod.category', [
+                'title' => $date,
+                'path' => $date,
+                'pagerBase' => url('/date/' . $date . '/'),
+                'posts' => \App\Support\GorodJournal::onDate($date, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
+            ]);
+        }
         
         // Получаем посты за указанную дату
         $posts = Post::publiclyVisible()
@@ -580,6 +758,17 @@ class FrontendController extends Controller
      */
     public function htmlSitemap()
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            $links = [];
+            foreach ((array) config('gorod.menu', []) as $item) {
+                $links[] = $item;
+            }
+
+            return view('frontend.gorod.page', [
+                'title' => 'Разделы журнала',
+                'body' => view('frontend.gorod.partials.section-links', ['items' => $links])->render(),
+            ]);
+        }
         // Получаем годы с количеством постов
         $years = Post::publiclyVisible()
             ->selectRaw('YEAR(post_date) as year, COUNT(*) as count')
@@ -671,6 +860,21 @@ class FrontendController extends Controller
      */
     public function postsByYear($year)
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 20;
+            $total = \App\Support\GorodJournal::periodCount((string) $year);
+
+            return view('frontend.gorod.category', [
+                'title' => $year,
+                'path' => (string) $year,
+                'pagerBase' => url('/archive/' . $year . '/'),
+                'posts' => \App\Support\GorodJournal::inPeriod((string) $year, null, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
+            ]);
+        }
+
         $posts = Post::publiclyVisible()
             ->whereYear('post_date', $year)
             ->with(['author', 'categories.term', 'meta'])
@@ -712,6 +916,21 @@ class FrontendController extends Controller
      */
     public function postsByYearMonth($year, $month)
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 20;
+            $total = \App\Support\GorodJournal::periodCount((string) $year, (string) $month);
+
+            return view('frontend.gorod.category', [
+                'title' => $year . '-' . $month,
+                'path' => $year . '-' . $month,
+                'pagerBase' => url('/archive/' . $year . '/' . $month . '/'),
+                'posts' => \App\Support\GorodJournal::inPeriod((string) $year, (string) $month, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
+            ]);
+        }
+
         $monthNames = [
             '01' => 'Январь', '02' => 'Февраль', '03' => 'Март',
             '04' => 'Апрель', '05' => 'Май', '06' => 'Июнь',
@@ -787,6 +1006,10 @@ class FrontendController extends Controller
      */
     public function notFound()
     {
+        if (\App\Support\SiteContext::isGorod()) {
+            return response()->view('frontend.gorod.404', [], 404);
+        }
+
         // Получаем первые 12 постов для отображения
         $posts = Post::publiclyVisible()
             ->with(['author', 'categories.term', 'meta'])

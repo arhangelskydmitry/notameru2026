@@ -5,11 +5,17 @@
 
     RewriteEngine On
 
+    # Staging hosts must not serve the static Notame robots.txt or sitemap.xml.
+    # Laravel returns Disallow: / and a sitemap 404 while the host is closed.
+    RewriteCond %{HTTP_HOST} ^(www\.)?notame\.pro$ [NC]
+    RewriteRule ^(robots\.txt|sitemap\.xml)$ index.php [L]
+
     # Redirect a legacy percent-encoded Sobolev URL to the normalized ASCII slug.
     RewriteCond %{THE_REQUEST} \s/+andrej-sobolev-pereizdal-svoi-luchshie-pesni-albom-(?:%E2%84%961|№1)(?:[\s?]|$) [NC]
     RewriteRule ^andrej-sobolev-pereizdal-svoi-luchshie-pesni-albom-(?:%E2%84%961|№1)$ https://notame.ru/andrej-sobolev-pereizdal-svoi-luchshie-pesni-albom-1 [R=301,L,NE]
 
     # Redirect trailing slashes on non-directory URLs straight to the final HTTPS canonical.
+    RewriteCond %{HTTP_HOST} !^(www\.)?notame\.pro$ [NC]
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} ^(.+)/$
     RewriteRule ^ https://notame.ru%1 [R=301,L,NE]
