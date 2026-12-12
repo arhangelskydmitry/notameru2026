@@ -39,7 +39,8 @@
             "app/Helpers/HtmlPurifierHelper.php",
             "app/Helpers/BannerHelper.php",
             "app/Helpers/TextHelper.php",
-            "app/Helpers/LazyLoadHelper.php"
+            "app/Helpers/LazyLoadHelper.php",
+            "app/Helpers/site_helpers.php"
         ]
     },
     "autoload-dev": {

@@ -102,7 +102,7 @@ class RssController extends Controller
         $xml .= '<channel>' . "\n";
         
         // Информация о канале
-        $xml .= '<title>Нота Миру</title>' . "\n";
+        $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
         $xml .= '<link>https://notame.ru</link>' . "\n";
         $xml .= '<description>Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
@@ -160,7 +160,7 @@ class RssController extends Controller
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<rss xmlns:rambler="http://news.rambler.ru" version="2.0">' . "\n";
         $xml .= '<channel>' . "\n";
-        $xml .= '<title>Нота Миру</title>' . "\n";
+        $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
         $xml .= '<link>https://notame.ru/</link>' . "\n";
         $xml .= '<description>Новости музыки, культуры и шоу-бизнеса</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
@@ -215,7 +215,7 @@ class RssController extends Controller
         $xml .= '<channel>' . "\n";
         
         // Информация о канале (из настроек WordPress)
-        $xml .= '<title>Нота Миру</title>' . "\n";
+        $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
         $xml .= '<link>https://notame.ru</link>' . "\n";
         $xml .= '<description>Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
@@ -651,7 +651,7 @@ class RssController extends Controller
         $xml .= '<channel>' . "\n";
         
         // Информация о канале
-        $xml .= '<title>Нота Миру</title>' . "\n";
+        $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
         $xml .= '<link>https://notame.ru/</link>' . "\n";
         $xml .= '<description>Новости музыки, культуры и шоу-бизнеса</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
@@ -721,7 +721,7 @@ class RssController extends Controller
         $xml .= '<channel>' . "\n";
         
         // Информация о канале
-        $xml .= '<title>Нота Миру</title>' . "\n";
+        $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
         $xml .= '<link>https://notame.ru</link>' . "\n";
         $xml .= '<description>Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";

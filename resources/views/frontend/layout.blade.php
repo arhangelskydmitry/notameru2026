@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
     @php
-        $siteName = config('app.name', 'Нота Миру');
-        $metaTitle = trim($__env->yieldContent('title', 'Нота Миру - Новости звезд шоу-бизнеса'));
+        $siteName = site_name();
+        $metaTitle = trim($__env->yieldContent('title', $siteName . ' - ' . site_tagline()));
         $rawDescription = trim(preg_replace('/\s+/u', ' ', strip_tags($__env->yieldContent('description', ''))));
-        $defaultDescription = 'Новости музыки, культуры и шоу-бизнеса';
+        $defaultDescription = site_tagline();
         $metaDescription = $rawDescription !== ''
             ? \Illuminate\Support\Str::limit($rawDescription, 160)
             : \Illuminate\Support\Str::limit(
@@ -123,18 +123,14 @@
     <meta name="keywords" content="@yield('keywords', 'новости, музыка, шоу-бизнес, звезды')">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" sizes="any">
     <link rel="shortcut icon" href="{{ asset('favicon.svg') }}">
-    <link rel="alternate" type="application/rss+xml" title="Нота Миру RSS" href="{{ route('rss.feed') }}">
-    <link rel="alternate" type="application/rss+xml" title="Нота Миру Rambler RSS" href="{{ route('rss.rambler-news') }}">
+    <link rel="alternate" type="application/rss+xml" title="{{ $siteName }} RSS" href="{{ route('rss.feed') }}">
+    <link rel="alternate" type="application/rss+xml" title="{{ $siteName }} Rambler RSS" href="{{ route('rss.rambler-news') }}">
     
     {{-- Canonical URL --}}
     <link rel="canonical" href="@yield('canonical', url()->current())">
     
-    {{-- Meta Robots - закрываем индексацию на notame.pro --}}
-    @if(str_contains(request()->getHost(), 'notame.pro'))
-        <meta name="robots" content="noindex, nofollow">
-    @else
-        <meta name="robots" content="@yield('robots', 'index, follow')">
-    @endif
+    {{-- Staging and SITE_NOINDEX close search indexing, including notame.pro. --}}
+    <meta name="robots" content="{{ site_robots(trim($__env->yieldContent('robots', 'index, follow'))) }}">
     
     {{-- Open Graph теги --}}
     <meta property="og:type" content="@yield('og_type', 'website')">
@@ -1158,7 +1154,7 @@
         <div class="container">
             <div class="top-header-content">
                 <a href="{{ route('home') }}" class="logo-link">
-                    <img src="{{ asset('images/logo.png') }}" alt="Нота Миру" class="site-logo">
+                    <img src="{{ asset('images/logo.png') }}" alt="{{ site_name() }}" class="site-logo">
                 </a>
                 <div class="header-banner">
                     @banner('header')
@@ -1224,13 +1220,18 @@
                 <div class="footer-grid">
                     <!-- Информация о компании -->
                     <div class="footer-info">
-                        <h3>Нота Миру</h3>
+                        <h3>{{ site_name() }}</h3>
+                        @if(\App\Support\SiteContext::isGorod())
+                        <p><strong>Полное наименование:</strong> {{ site_name_ru() }}</p>
+                        <p style="margin-top: 15px; font-size: 13px;">{{ site_tagline() }}</p>
+                        @else
                         <p><strong>Полное наименование:</strong> Нота Миру</p>
                         <p><strong>Правообладатель:</strong> ИП Архангельский Дмитрий Николаевич</p>
                         <p>Сетевое издание «Нота Миру» является зарегистрированным СМИ<br>
                         <strong>Свидетельство:</strong> ЭЛ ФС 77-85677 от 28.07.2023</p>
                         <p><strong>Адрес:</strong> 105568, г. Москва, Большой Купавенский проезд, д.1, оф.18</p>
                         <p style="margin-top: 15px; font-size: 13px;">Новости музыки, культуры и шоу-бизнеса</p>
+                        @endif
                     </div>
                     
                     <!-- Ссылки -->
@@ -1247,7 +1248,7 @@
                 
                 <!-- Копирайт -->
                 <div class="footer-bottom">
-                <p>&copy; {{ date('Y') }} <a href="https://notame.ru">Нота Миру</a>. Разработка <a href="https://factory-media.ru" target="_blank" rel="noopener">Фабрика Медиа Мьюзик</a>. Все права защищены.</p>
+                <p>&copy; {{ date('Y') }} <a href="{{ route('home') }}">{{ site_name() }}</a>. Разработка <a href="https://factory-media.ru" target="_blank" rel="noopener">Фабрика Медиа Мьюзик</a>. Все права защищены.</p>
                 </div>
             </div>
         </div>

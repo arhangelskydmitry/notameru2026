@@ -23,6 +23,7 @@ return Application::configure(dirname(__DIR__))
         $middleware->use([
             \App\Http\Middleware\SuppressOutputErrors::class,
             \App\Http\Middleware\OptimizeDbConnections::class,
+            \App\Http\Middleware\StagingNoIndex::class,
         ]);
         
         // Добавляем HTTPS редирект и заголовки безопасности для web-запросов

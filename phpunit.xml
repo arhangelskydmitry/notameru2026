@@ -19,6 +19,9 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_KEY" value="base64:dGVzdC1rZXktZm9yLXBocHVuaXQtb25seS0xMjM0NTY="/>
+        <env name="SITE_BRAND" value="notame"/>
+        <env name="SITE_NOINDEX" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
