@@ -174,7 +174,7 @@ class RssController extends Controller
             $postUrl = $this->itemUrl($post);
             $description = $post->post_excerpt ?: $this->getExcerpt($post->post_content, 220);
             $description = preg_replace('/\s+/', ' ', trim(strip_tags($description)));
-            $authorName = $post->author->display_name ?? 'Редакция Нота Миру';
+            $authorName = $post->author->display_name ?? $this->fallbackAuthorName();
             $content = $this->prepareRamblerContent(\App\Helpers\ContentHelper::getContent($post));
 
             $xml .= '<title>' . $this->escapeXml($post->post_title) . '</title>' . "\n";
@@ -660,6 +660,11 @@ class RssController extends Controller
         }
     }
 
+    private function fallbackAuthorName(): string
+    {
+        return \App\Support\SiteContext::isGorod() ? 'Редакция' : 'Редакция Нота Миру';
+    }
+
     private function itemUrl($post): string
     {
         if (\App\Support\SiteContext::isGorod()) {
@@ -725,7 +730,7 @@ class RssController extends Controller
             $xml .= '<description>' . $this->escapeXml($description) . '</description>' . "\n";
             
             // Автор
-            $authorName = $post->author->display_name ?? 'Редакция Нота Миру';
+            $authorName = $post->author->display_name ?? $this->fallbackAuthorName();
             $xml .= '<author>' . $this->escapeXml($authorName) . '</author>' . "\n";
             
             // Категория (берем первую категорию)

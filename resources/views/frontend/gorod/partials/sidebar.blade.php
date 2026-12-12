@@ -30,5 +30,5 @@
             <span>{{ $post->post_title }}</span>
         </a>
     @endforeach
-    <h3 class="gorod-side-title"><a href="{{ url('/redakciya/') }}">Интерактивная версия журнала Журнала Новый Город</a></h3>
+    <h3 class="gorod-side-title"><a href="{{ \App\Support\GorodJournal::menuUrl('/redakciya/') }}">Интерактивная версия журнала Журнала Новый Город</a></h3>
 </aside>

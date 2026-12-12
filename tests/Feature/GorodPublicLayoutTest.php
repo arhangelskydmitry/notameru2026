@@ -53,7 +53,14 @@ class GorodPublicLayoutTest extends TestCase
             ->assertSee('О печатном журнале', false)
             ->assertSee('Смитт Кира', false)
             ->assertSee('gorod-split', false)
-            ->assertSee('gorod-sidebar', false);
+            ->assertSee('gorod-sidebar', false)
+            ->assertSee('href="https://notame.pro/redakciya/"', false);
+
+        $this->get('https://notame.pro/sitemap-html')
+            ->assertOk()
+            ->assertSee('href="https://notame.pro/category/moda-stile/"', false)
+            ->assertSee('href="https://notame.pro/category/svetskaya-hronika/interview/"', false)
+            ->assertDontSee('href="https://notame.pro/category/moda-stile"', false);
 
         $feed = $this->get('https://notame.pro/feed');
         $feed->assertOk();
@@ -557,5 +564,118 @@ class GorodPublicLayoutTest extends TestCase
         $this->withoutExceptionHandling();
         $this->expectException(\RuntimeException::class);
         $this->get('http://localhost/');
+    }
+
+    public function test_gorod_reads_wordpress_taxonomy_when_databases_are_split(): void
+    {
+        $appDatabase = database_path('testing-gorod-app.sqlite');
+        $wordpressDatabase = database_path('testing-gorod-wp.sqlite');
+        @unlink($appDatabase);
+        @unlink($wordpressDatabase);
+        touch($appDatabase);
+        touch($wordpressDatabase);
+
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => $appDatabase,
+            'database.connections.wordpress' => [
+                'driver' => 'sqlite',
+                'database' => $wordpressDatabase,
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+        ]);
+        \Illuminate\Support\Facades\DB::purge('sqlite');
+        \Illuminate\Support\Facades\DB::purge('wordpress');
+
+        \Illuminate\Support\Facades\Schema::connection('sqlite')->create('post_seo', function ($table) {
+            $table->increments('id');
+            $table->integer('post_id');
+            $table->string('og_image')->nullable();
+        });
+
+        $schema = \Illuminate\Support\Facades\Schema::connection('wordpress');
+        $schema->create('wp_posts', function ($table) {
+            $table->integer('ID');
+            $table->integer('post_author')->default(1);
+            $table->dateTime('post_date');
+            $table->text('post_content')->nullable();
+            $table->string('post_title');
+            $table->text('post_excerpt')->nullable();
+            $table->string('post_status');
+            $table->string('post_name');
+            $table->string('post_type');
+        });
+        $schema->create('wp_postmeta', function ($table) {
+            $table->increments('meta_id');
+            $table->integer('post_id');
+            $table->string('meta_key')->nullable();
+            $table->text('meta_value')->nullable();
+        });
+        $schema->create('wp_terms', function ($table) {
+            $table->integer('term_id');
+            $table->string('name');
+            $table->string('slug');
+        });
+        $schema->create('wp_term_taxonomy', function ($table) {
+            $table->integer('term_taxonomy_id');
+            $table->integer('term_id');
+            $table->string('taxonomy');
+        });
+        $schema->create('wp_term_relationships', function ($table) {
+            $table->integer('object_id');
+            $table->integer('term_taxonomy_id');
+        });
+        $schema->create('wp_users', function ($table) {
+            $table->integer('ID');
+            $table->string('display_name')->nullable();
+            $table->string('user_nicename')->nullable();
+        });
+
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_terms')->insert([
+            ['term_id' => 1, 'name' => 'мода и стиль', 'slug' => 'moda-stile'],
+            ['term_id' => 2, 'name' => 'кино', 'slug' => 'kino'],
+        ]);
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_term_taxonomy')->insert([
+            ['term_taxonomy_id' => 1, 'term_id' => 1, 'taxonomy' => 'category'],
+            ['term_taxonomy_id' => 2, 'term_id' => 2, 'taxonomy' => 'post_tag'],
+        ]);
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_posts')->insert([
+            'ID' => 11,
+            'post_author' => 99,
+            'post_date' => now()->subDay()->format('Y-m-d H:i:s'),
+            'post_content' => 'Текст',
+            'post_title' => 'Показ без автора',
+            'post_excerpt' => 'Анонс',
+            'post_status' => 'publish',
+            'post_name' => 'pokaz-bez-avtora',
+            'post_type' => 'post',
+        ]);
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_term_relationships')->insert([
+            ['object_id' => 11, 'term_taxonomy_id' => 1],
+            ['object_id' => 11, 'term_taxonomy_id' => 2],
+        ]);
+
+        $this->get('https://notame.pro/category/moda-stile/')
+            ->assertOk()
+            ->assertSee('Показ без автора', false);
+
+        $this->get('https://notame.pro/tag/kino/')
+            ->assertOk()
+            ->assertSee('<title>кино</title>', false)
+            ->assertSee('Показ без автора', false);
+
+        $rambler = $this->get('https://notame.pro/feed/rambler');
+        $rambler->assertOk();
+        $rambler->assertSee('<author>Редакция</author>', false);
+        $rambler->assertDontSee('Редакция Нота Миру', false);
+
+        $yandex = $this->get('https://notame.pro/yandex/news');
+        $yandex->assertOk();
+        $yandex->assertSee('<author>Редакция</author>', false);
+        $yandex->assertDontSee('Редакция Нота Миру', false);
+
+        @unlink($appDatabase);
+        @unlink($wordpressDatabase);
     }
 }

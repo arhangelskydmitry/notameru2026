@@ -2,10 +2,9 @@
 
 namespace App\Models\WordPress;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class TermTaxonomy extends Model
+class TermTaxonomy extends BaseModel
 {
     protected $table = 'wp_term_taxonomy';
     protected $primaryKey = 'term_taxonomy_id';

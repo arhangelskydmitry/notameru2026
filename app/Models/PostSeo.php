@@ -12,6 +12,11 @@ class PostSeo extends Model
 
     protected $table = 'post_seo';
 
+    public function getConnectionName()
+    {
+        return $this->connection ?: config('database.default');
+    }
+
     protected $fillable = [
         'post_id',
         'seo_title',
