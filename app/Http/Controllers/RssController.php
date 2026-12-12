@@ -13,10 +13,10 @@ class RssController extends Controller
     public function standardRss()
     {
         // Получаем последние 50 опубликованных статей
-        $posts = Post::publiclyVisible()
+        $posts = $this->feedPosts(fn () => Post::publiclyVisible()
             ->orderBy('post_date', 'desc')
             ->limit(50)
-            ->get();
+            ->get());
         
         $xml = $this->generateStandardRssXml($posts);
         
@@ -30,10 +30,10 @@ class RssController extends Controller
     public function yandexZen()
     {
         // Получаем последние 50 опубликованных статей
-        $posts = Post::publiclyVisible()
+        $posts = $this->feedPosts(fn () => Post::publiclyVisible()
             ->orderBy('post_date', 'desc')
             ->limit(50)
-            ->get();
+            ->get());
         
         $xml = $this->generateYandexZenXml($posts);
         
@@ -47,10 +47,10 @@ class RssController extends Controller
     public function yandexNews()
     {
         // Получаем статьи за последние 8 дней
-        $posts = Post::publiclyVisible()
+        $posts = $this->feedPosts(fn () => Post::publiclyVisible()
             ->where('post_date', '>=', now()->subDays(8))
             ->orderBy('post_date', 'desc')
-            ->get();
+            ->get());
         
         $xml = $this->generateYandexNewsXml($posts);
         
@@ -64,10 +64,10 @@ class RssController extends Controller
     public function yandexTurbo()
     {
         // Получаем статьи за последние 8 дней
-        $posts = Post::publiclyVisible()
+        $posts = $this->feedPosts(fn () => Post::publiclyVisible()
             ->where('post_date', '>=', now()->subDays(8))
             ->orderBy('post_date', 'desc')
-            ->get();
+            ->get());
         
         $xml = $this->generateYandexTurboXml($posts);
         
@@ -80,11 +80,11 @@ class RssController extends Controller
      */
     public function ramblerNews()
     {
-        $posts = Post::publiclyVisible()
+        $posts = $this->feedPosts(fn () => Post::publiclyVisible()
             ->where('post_date', '>=', now()->subDays(8))
             ->orderBy('post_date', 'desc')
             ->limit(50)
-            ->get();
+            ->get());
 
         $xml = $this->generateRamblerNewsXml($posts);
 
@@ -102,12 +102,13 @@ class RssController extends Controller
         $xml .= '<channel>' . "\n";
         
         // Информация о канале
+        $base = $this->channelBaseUrl();
         $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
-        $xml .= '<link>https://notame.ru</link>' . "\n";
-        $xml .= '<description>Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта</description>' . "\n";
+        $xml .= '<link>' . $this->escapeXml($base) . '</link>' . "\n";
+        $xml .= '<description>' . $this->escapeXml($this->channelDescription()) . '</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
         $xml .= '<lastBuildDate>' . now()->format('D, d M Y H:i:s O') . '</lastBuildDate>' . "\n";
-        $xml .= '<atom:link href="https://notame.ru/feed" rel="self" type="application/rss+xml" />' . "\n";
+        $xml .= '<atom:link href="' . $this->escapeXml($base . '/feed') . '" rel="self" type="application/rss+xml" />' . "\n";
         
         // Добавляем статьи
         foreach ($posts as $post) {
@@ -160,9 +161,10 @@ class RssController extends Controller
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<rss xmlns:rambler="http://news.rambler.ru" version="2.0">' . "\n";
         $xml .= '<channel>' . "\n";
+        $base = $this->channelBaseUrl();
         $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
-        $xml .= '<link>https://notame.ru/</link>' . "\n";
-        $xml .= '<description>Новости музыки, культуры и шоу-бизнеса</description>' . "\n";
+        $xml .= '<link>' . $this->escapeXml($base . '/') . '</link>' . "\n";
+        $xml .= '<description>' . $this->escapeXml($this->channelDescription('Новости музыки, культуры и шоу-бизнеса')) . '</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
         $xml .= '<lastBuildDate>' . now()->format('D, d M Y H:i:s O') . '</lastBuildDate>' . "\n";
 
@@ -215,11 +217,12 @@ class RssController extends Controller
         $xml .= '<channel>' . "\n";
         
         // Информация о канале (из настроек WordPress)
+        $base = $this->channelBaseUrl();
         $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
-        $xml .= '<link>https://notame.ru</link>' . "\n";
-        $xml .= '<description>Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта</description>' . "\n";
+        $xml .= '<link>' . $this->escapeXml($base) . '</link>' . "\n";
+        $xml .= '<description>' . $this->escapeXml($this->channelDescription()) . '</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
-        $xml .= '<atom:link href="https://notame.ru/feed/zen1/" rel="self" type="application/rss+xml" />' . "\n";
+        $xml .= '<atom:link href="' . $this->escapeXml($base . '/feed/zen1/') . '" rel="self" type="application/rss+xml" />' . "\n";
         
         // Добавляем статьи
         foreach ($posts as $post) {
@@ -619,12 +622,13 @@ class RssController extends Controller
         }
         
         // Убираем localhost и порты из URL
-        $url = preg_replace('#^https?://localhost(:\d+)?/#', 'https://notame.ru/', $url);
-        $url = preg_replace('#^https?://127\.0\.0\.1(:\d+)?/#', 'https://notame.ru/', $url);
+        $base = $this->channelBaseUrl();
+        $url = preg_replace('#^https?://localhost(:\d+)?/#', $base . '/', $url);
+        $url = preg_replace('#^https?://127\.0\.0\.1(:\d+)?/#', $base . '/', $url);
         
         // Если относительный путь - делаем абсолютным
         if (strpos($url, '/') === 0 && strpos($url, '//') !== 0) {
-            $url = 'https://notame.ru' . $url;
+            $url = $base . $url;
         }
         
         // Убираем двойные слеши (кроме https://)
@@ -636,6 +640,39 @@ class RssController extends Controller
     /**
      * Экранирование XML
      */
+    private function feedPosts(callable $query)
+    {
+        try {
+            return $query();
+        } catch (\Throwable $e) {
+            if (\App\Support\SiteContext::isGorod()) {
+                report($e);
+
+                return collect();
+            }
+
+            throw $e;
+        }
+    }
+
+    private function channelBaseUrl(): string
+    {
+        if (\App\Support\SiteContext::isGorod()) {
+            return \App\Support\SiteContext::publicBaseUrl();
+        }
+
+        return 'https://notame.ru';
+    }
+
+    private function channelDescription(string $notameDescription = 'Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта'): string
+    {
+        if (\App\Support\SiteContext::isGorod()) {
+            return site_tagline();
+        }
+
+        return $notameDescription;
+    }
+
     private function escapeXml($string)
     {
         return htmlspecialchars($string, ENT_XML1 | ENT_QUOTES, 'UTF-8');
@@ -652,8 +689,8 @@ class RssController extends Controller
         
         // Информация о канале
         $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
-        $xml .= '<link>https://notame.ru/</link>' . "\n";
-        $xml .= '<description>Новости музыки, культуры и шоу-бизнеса</description>' . "\n";
+        $xml .= '<link>' . $this->escapeXml($this->channelBaseUrl() . '/') . '</link>' . "\n";
+        $xml .= '<description>' . $this->escapeXml($this->channelDescription('Новости музыки, культуры и шоу-бизнеса')) . '</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
         
         // Добавляем статьи
@@ -722,8 +759,8 @@ class RssController extends Controller
         
         // Информация о канале
         $xml .= '<title>' . $this->escapeXml(site_name()) . '</title>' . "\n";
-        $xml .= '<link>https://notame.ru</link>' . "\n";
-        $xml .= '<description>Новости индустрии шоу-бизнеса, культуры, искусства, здоровья и спорта</description>' . "\n";
+        $xml .= '<link>' . $this->escapeXml($this->channelBaseUrl()) . '</link>' . "\n";
+        $xml .= '<description>' . $this->escapeXml($this->channelDescription()) . '</description>' . "\n";
         $xml .= '<language>ru</language>' . "\n";
         
         // Добавляем статьи

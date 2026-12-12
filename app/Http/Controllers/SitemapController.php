@@ -90,6 +90,14 @@ class SitemapController extends Controller
      */
     public function generateAndStoreSitemap(): string
     {
+        if (\App\Support\SiteContext::shouldNoIndex()) {
+            if (File::exists($this->getStaticSitemapPath())) {
+                File::delete($this->getStaticSitemapPath());
+            }
+
+            return '';
+        }
+
         $sitemap = $this->generateSitemap();
         File::put($this->getStaticSitemapPath(), $sitemap);
 

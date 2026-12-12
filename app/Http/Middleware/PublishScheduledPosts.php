@@ -23,8 +23,12 @@ class PublishScheduledPosts
             && ! $request->is('notaadmin*')
             && ! $request->is('api/*')
         ) {
-            $this->scheduledPostPublisher->publishDuePosts();
-            $this->maxAutoPoster->postLatestIfDue();
+            try {
+                $this->scheduledPostPublisher->publishDuePosts();
+                $this->maxAutoPoster->postLatestIfDue();
+            } catch (\Throwable) {
+                // Staging can render the public journal before the WordPress database is imported.
+            }
         }
 
         return $next($request);

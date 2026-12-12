@@ -53,6 +53,11 @@ class StagingNoIndexTest extends TestCase
         $sitemap = $this->get('https://notame.pro/sitemap.xml');
         $sitemap->assertNotFound();
         $sitemap->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+
+        $htaccess = file_get_contents(public_path('.htaccess'));
+        $this->assertIsString($htaccess);
+        $this->assertStringContainsString('RewriteRule ^(robots\\.txt|sitemap\\.xml)$ index.php [L]', $htaccess);
+        $this->assertStringContainsString('https://notame.pro%1', $htaccess);
     }
 
     public function test_site_noindex_flag_closes_any_host(): void

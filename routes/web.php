@@ -217,6 +217,9 @@ Route::prefix('notaadmin')->middleware('admin.auth')->group(function() {
 Route::get('/', [FrontendController::class, 'index'])->name('home');
 Route::get('/social-image.jpg', [FrontendController::class, 'socialImageJpg'])->name('social.image.jpg');
 Route::get('/category/{slug}', [FrontendController::class, 'category'])->name('category');
+Route::get('/category/{slug}/{child}', [FrontendController::class, 'category'])
+    ->where(['slug' => '[A-Za-z0-9\-_]+', 'child' => '[A-Za-z0-9\-_]+'])
+    ->name('category.child');
 Route::get('/tag/{slug}', [FrontendController::class, 'tag'])->name('tag');
 Route::get('/author/{id}', [FrontendController::class, 'author'])->name('author');
 
@@ -241,8 +244,16 @@ Route::redirect('/redakcziya', '/editorial', 301);
 Route::redirect('/politika-konfidenczialnosti-persona', '/privacy', 301);
 Route::redirect('/https-notame-ru-p9155previewtrue', '/yulij-cezar-live-yurij-grymov-predstavlyaet-svoego-shekspira', 301);
 Route::get('/editorial', [FrontendController::class, 'editorialContacts'])->name('editorial');
+Route::get('/redakciya', [FrontendController::class, 'editorialContacts'])->name('editorial.gorod');
 Route::get('/advertising', [FrontendController::class, 'advertising'])->name('advertising');
 Route::get('/privacy', function() {
+    if (\App\Support\SiteContext::isGorod()) {
+        return view('frontend.gorod.page', [
+            'title' => 'Политика конфиденциальности',
+            'body' => '<p>Политика конфиденциальности интернет-издания «Журнал Город» будет опубликована вместе с редакционными материалами. Сейчас журнал на staging закрыт от индексации.</p>',
+        ]);
+    }
+
     return view('frontend.privacy');
 })->name('privacy');
 

@@ -26,4 +26,29 @@ class SiteContextTest extends TestCase
         $this->assertFalse((bool) config('site.noindex'));
         $this->assertContains('notame.pro', config('site.staging_hosts'));
     }
+
+    public function test_blank_site_names_keep_brand_defaults(): void
+    {
+        config([
+            'site.brand' => 'notame',
+            'site.name' => '',
+            'site.name_ru' => '  ',
+            'site.tagline' => '',
+        ]);
+
+        $this->assertSame('Нота Миру', SiteContext::name());
+        $this->assertSame('Нота Миру', SiteContext::nameRu());
+        $this->assertSame('Новости музыки, культуры и шоу-бизнеса', SiteContext::tagline());
+
+        config([
+            'site.brand' => 'gorod',
+            'site.name' => '',
+            'site.name_ru' => '',
+            'site.tagline' => '',
+        ]);
+
+        $this->assertSame('GOROD MAGAZINE', SiteContext::name());
+        $this->assertSame('Журнал Город', SiteContext::nameRu());
+        $this->assertNotSame('', SiteContext::tagline());
+    }
 }

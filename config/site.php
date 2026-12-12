@@ -1,8 +1,20 @@
 <?php
 
-$brand = strtolower((string) env('SITE_BRAND', 'notame'));
+$brand = strtolower(trim((string) env('SITE_BRAND', 'notame')));
+if ($brand === '') {
+    $brand = 'notame';
+}
 
 $gorod = $brand === 'gorod';
+
+$envString = static function (string $key, string $default): string {
+    $value = env($key);
+    if (! is_string($value) || trim($value) === '') {
+        return $default;
+    }
+
+    return $value;
+};
 
 return [
 
@@ -20,11 +32,11 @@ return [
 
     'brand' => $brand,
 
-    'name' => env('SITE_NAME', $gorod ? 'GOROD MAGAZINE' : env('APP_NAME', 'Нота Миру')),
+    'name' => $envString('SITE_NAME', $gorod ? 'GOROD MAGAZINE' : 'Нота Миру'),
 
-    'name_ru' => env('SITE_NAME_RU', $gorod ? 'Журнал Город' : env('APP_NAME', 'Нота Миру')),
+    'name_ru' => $envString('SITE_NAME_RU', $gorod ? 'Журнал Город' : 'Нота Миру'),
 
-    'tagline' => env(
+    'tagline' => $envString(
         'SITE_TAGLINE',
         $gorod
             ? 'Федеральный интернет-журнал: культура, мода, красота и жизнь города'

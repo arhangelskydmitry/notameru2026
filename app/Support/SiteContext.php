@@ -18,17 +18,44 @@ class SiteContext
 
     public static function name(): string
     {
-        return (string) config('site.name', config('app.name', 'Нота Миру'));
+        $name = trim((string) config('site.name', ''));
+        if ($name !== '') {
+            return $name;
+        }
+
+        return self::isGorod() ? 'GOROD MAGAZINE' : 'Нота Миру';
     }
 
     public static function nameRu(): string
     {
-        return (string) config('site.name_ru', self::name());
+        $name = trim((string) config('site.name_ru', ''));
+        if ($name !== '') {
+            return $name;
+        }
+
+        return self::isGorod() ? 'Журнал Город' : self::name();
     }
 
     public static function tagline(): string
     {
-        return (string) config('site.tagline', '');
+        $tagline = trim((string) config('site.tagline', ''));
+        if ($tagline !== '') {
+            return $tagline;
+        }
+
+        return self::isGorod()
+            ? 'Федеральный интернет-журнал: культура, мода, красота и жизнь города'
+            : 'Новости музыки, культуры и шоу-бизнеса';
+    }
+
+    public static function publicBaseUrl(): string
+    {
+        $url = rtrim((string) config('app.url', ''), '/');
+        if ($url !== '') {
+            return $url;
+        }
+
+        return self::isGorod() ? 'https://notame.pro' : 'https://notame.ru';
     }
 
     public static function robotsDirective(): string

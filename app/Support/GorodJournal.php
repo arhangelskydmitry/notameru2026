@@ -1,0 +1,234 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\WordPress\Post;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Throwable;
+
+class GorodJournal
+{
+    public static function menu(): array
+    {
+        return (array) config('gorod.menu', []);
+    }
+
+    public static function sectionTitle(string $slug): string
+    {
+        return (string) (config('gorod.sections.' . $slug) ?: $slug);
+    }
+
+    public static function sectionKnown(string $slug): bool
+    {
+        return array_key_exists($slug, (array) config('gorod.sections', []));
+    }
+
+    public static function postUrl(Post $post): string
+    {
+        $category = optional(optional($post->categories)->first())->term;
+        $slug = $category->slug ?? 'uncategorized';
+        $date = $post->post_date;
+
+        if (! $date) {
+            return url('/' . $post->post_name);
+        }
+
+        return url(sprintf(
+            '/%s/%s/%s/%s/%s/',
+            $slug,
+            $date->format('Y'),
+            $date->format('m'),
+            $date->format('d'),
+            $post->post_name
+        ));
+    }
+
+    public static function imageUrl(?Post $post): ?string
+    {
+        if (! $post) {
+            return null;
+        }
+
+        try {
+            $image = $post->featured_image;
+        } catch (Throwable) {
+            return null;
+        }
+
+        if (! is_string($image) || $image === '') {
+            return null;
+        }
+
+        $path = parse_url($image, PHP_URL_PATH) ?: $image;
+        if (str_contains($path, '/wp-content/uploads/')) {
+            $relative = Str::after($path, '/wp-content/uploads/');
+            $local = public_path('uploads/' . $relative);
+            if (is_file($local)) {
+                return asset('uploads/' . $relative);
+            }
+            $imgnews = public_path('imgnews/' . $relative);
+            if (is_file($imgnews)) {
+                return asset('imgnews/' . $relative);
+            }
+        }
+
+        return $image;
+    }
+
+    public static function excerpt(Post $post, int $limit = 180): string
+    {
+        $raw = trim(strip_tags((string) ($post->post_excerpt ?: $post->post_content)));
+
+        return Str::limit(preg_replace('/\s+/u', ' ', $raw) ?: '', $limit);
+    }
+
+    public static function views(Post $post): int
+    {
+        try {
+            return (int) $post->getMeta('post_views_count', 0);
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function formatViews(int $views): string
+    {
+        return number_format($views, 0, ',', ',');
+    }
+
+    public static function dateLabel($date): string
+    {
+        if (! $date) {
+            return '';
+        }
+
+        $months = [
+            1 => 'января', 2 => 'февраля', 3 => 'марта', 4 => 'апреля',
+            5 => 'мая', 6 => 'июня', 7 => 'июля', 8 => 'августа',
+            9 => 'сентября', 10 => 'октября', 11 => 'ноября', 12 => 'декабря',
+        ];
+
+        return ltrim($date->format('d'), '0') . ' ' . ($months[(int) $date->format('n')] ?? '') . ', ' . $date->format('Y');
+    }
+
+    public static function categoryNames(Post $post): string
+    {
+        try {
+            return $post->categories
+                ->map(fn ($taxonomy) => optional($taxonomy->term)->name)
+                ->filter()
+                ->implode(', ');
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    public static function latest(int $limit = 10): Collection
+    {
+        return self::query(fn () => Post::publiclyVisible()
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc')
+            ->limit($limit)
+            ->get());
+    }
+
+    public static function byCategory(string $slug, int $limit = 10, int $page = 1): Collection
+    {
+        return self::query(function () use ($slug, $limit, $page) {
+            return Post::publiclyVisible()
+                ->whereHas('categories.term', fn ($q) => $q->where('slug', $slug))
+                ->with(['categories.term', 'tags.term', 'meta'])
+                ->orderBy('post_date', 'desc')
+                ->skip(max(0, ($page - 1) * $limit))
+                ->limit($limit)
+                ->get();
+        });
+    }
+
+    public static function categoryCount(string $slug): int
+    {
+        try {
+            return Post::publiclyVisible()
+                ->whereHas('categories.term', fn ($q) => $q->where('slug', $slug))
+                ->count();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function byTag(string $slug, int $limit = 10): Collection
+    {
+        return self::query(fn () => Post::publiclyVisible()
+            ->whereHas('tags.term', fn ($q) => $q->where('slug', $slug))
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc')
+            ->limit($limit)
+            ->get());
+    }
+
+    public static function byAuthor($id, int $limit = 10): Collection
+    {
+        return self::query(fn () => Post::publiclyVisible()
+            ->where('post_author', $id)
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc')
+            ->limit($limit)
+            ->get());
+    }
+
+    public static function onDate(string $date, int $limit = 20): Collection
+    {
+        return self::query(fn () => Post::publiclyVisible()
+            ->whereDate('post_date', $date)
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc')
+            ->limit($limit)
+            ->get());
+    }
+
+    public static function inPeriod(?string $year = null, ?string $month = null, int $limit = 20): Collection
+    {
+        return self::query(function () use ($year, $month, $limit) {
+            $query = Post::publiclyVisible()
+                ->with(['categories.term', 'tags.term', 'meta'])
+                ->orderBy('post_date', 'desc');
+            if ($year) {
+                $query->whereYear('post_date', $year);
+            }
+            if ($month) {
+                $query->whereMonth('post_date', $month);
+            }
+
+            return $query->limit($limit)->get();
+        });
+    }
+
+    public static function search(string $query, int $limit = 15): Collection
+    {
+        if ($query === '') {
+            return collect();
+        }
+
+        return self::query(fn () => Post::publiclyVisible()
+            ->where(function ($q) use ($query) {
+                $q->where('post_title', 'like', '%' . $query . '%')
+                    ->orWhere('post_content', 'like', '%' . $query . '%');
+            })
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc')
+            ->limit($limit)
+            ->get());
+    }
+
+    protected static function query(callable $callback): Collection
+    {
+        try {
+            $result = $callback();
+
+            return $result instanceof Collection ? $result : collect($result);
+        } catch (Throwable) {
+            return collect();
+        }
+    }
+}
