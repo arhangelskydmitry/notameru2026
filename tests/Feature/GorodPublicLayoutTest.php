@@ -413,6 +413,30 @@ class GorodPublicLayoutTest extends TestCase
             '/moda-stile/' . now()->format('Y/m/d') . '/bez-rubriki/',
             \App\Support\GorodJournal::postUrl($post)
         );
+
+        $later = new \App\Models\WordPress\Term();
+        $later->slug = 'kultura';
+        $laterTaxonomy = new \App\Models\WordPress\TermTaxonomy();
+        $laterTaxonomy->term_id = 40;
+        $laterTaxonomy->term_taxonomy_id = 40;
+        $laterTaxonomy->setRelation('term', $later);
+
+        $primary = new \App\Models\WordPress\Term();
+        $primary->slug = 'svetskaya-hronika';
+        $primaryTaxonomy = new \App\Models\WordPress\TermTaxonomy();
+        $primaryTaxonomy->term_id = 12;
+        $primaryTaxonomy->term_taxonomy_id = 12;
+        $primaryTaxonomy->setRelation('term', $primary);
+
+        $post->setRelation('categories', collect([$laterTaxonomy, $primaryTaxonomy]));
+        $firstUrl = \App\Support\GorodJournal::postUrl($post);
+        $post->setRelation('categories', collect([$primaryTaxonomy, $laterTaxonomy]));
+
+        $this->assertSame($firstUrl, \App\Support\GorodJournal::postUrl($post));
+        $this->assertStringEndsWith(
+            '/svetskaya-hronika/' . now()->format('Y/m/d') . '/bez-rubriki/',
+            $firstUrl
+        );
         $this->assertStringEndsWith(
             '/category/moda-stile/',
             \App\Support\GorodJournal::canonicalUrl('http://localhost/category/moda-stile')

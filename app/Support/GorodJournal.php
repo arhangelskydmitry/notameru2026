@@ -54,8 +54,13 @@ class GorodJournal
 
     public static function postUrl(Post $post): string
     {
-        $category = optional(optional($post->categories)->first())->term;
-        $slug = trim((string) ($category->slug ?? ''));
+        $category = optional($post->categories)
+            ->sortBy(fn ($taxonomy) => [
+                (int) ($taxonomy->term_id ?: PHP_INT_MAX),
+                (int) ($taxonomy->term_taxonomy_id ?: PHP_INT_MAX),
+            ])
+            ->first();
+        $slug = trim((string) (optional(optional($category)->term)->slug ?? ''));
         $date = $post->post_date;
 
         if ($slug === '' || ! $date) {
