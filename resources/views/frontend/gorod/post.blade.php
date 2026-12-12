@@ -2,7 +2,6 @@
 
 @section('title', $post->post_title . ' — GOROD MAGAZINE')
 @section('description', \App\Support\GorodJournal::excerpt($post, 160))
-@section('robots', 'noindex, nofollow')
 
 @section('content')
 @php
@@ -25,7 +24,7 @@
             <img class="featured" src="{{ $image }}" alt="{{ $post->post_title }}">
         @endif
         <div class="gorod-article-body">
-            {!! $post->post_content !!}
+            {!! \App\Helpers\ContentHelper::getContent($post) !!}
         </div>
         <div class="gorod-views">{{ \App\Support\GorodJournal::formatViews(\App\Support\GorodJournal::views($post)) }} Статью уже прочитали</div>
         <div class="gorod-share">

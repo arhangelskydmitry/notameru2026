@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'GOROD MAGAZINE')</title>
-    <meta name="description" content="@yield('description', site_tagline())">
-    <meta name="robots" content="{{ site_robots(trim($__env->yieldContent('robots', 'noindex, nofollow'))) }}">
-    <link rel="canonical" href="@yield('canonical', url()->current())">
+    <title>{!! trim($__env->yieldContent('title', 'GOROD MAGAZINE')) !!}</title>
+    <meta name="description" content="{!! trim($__env->yieldContent('description', site_tagline())) !!}">
+    <meta name="robots" content="{{ site_robots(trim($__env->yieldContent('robots'))) }}">
+    <link rel="canonical" href="{!! trim($__env->yieldContent('canonical', url()->current())) !!}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">

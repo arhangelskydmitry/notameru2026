@@ -1,7 +1,7 @@
 @extends('frontend.layout')
 
-@section('title', site_name() . ' - ' . site_tagline())
-@section('description', site_tagline())
+@section('title', 'Нота Миру - Новости звезд шоу-бизнеса, музыки и культуры')
+@section('description', 'Последние новости музыки, шоу-бизнеса и культуры. Интервью с артистами, обзоры концертов и релизов. Актуальные материалы о звездах и событиях индустрии.')
 
 @section('ticker')
 <!-- Бегущая строка с последними новостями (стиль WordPress NewsCard) -->

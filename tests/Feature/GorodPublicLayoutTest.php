@@ -102,4 +102,79 @@ class GorodPublicLayoutTest extends TestCase
         $this->assertTrue($uris->contains('api/mac/v1/posts/seo/generate'));
         $this->assertTrue($uris->contains('api/mac/v1/posts/summarize'));
     }
+
+    public function test_unknown_nested_sections_are_not_found(): void
+    {
+        $this->get('https://notame.pro/category/svetskaya-hronika/nope/')
+            ->assertNotFound();
+        $this->get('https://notame.pro/category/interier/interview/')
+            ->assertNotFound();
+        $this->get('https://notame.pro/category/moda-stile/trend/')
+            ->assertOk()
+            ->assertSee('Тренды', false);
+    }
+
+    public function test_search_title_escapes_the_query(): void
+    {
+        $payload = '"><script>alert(1)</script>';
+
+        $this->get('https://notame.pro/search?q=' . urlencode($payload))
+            ->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('&amp;quot;', false)
+            ->assertSee('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;', false);
+    }
+
+    public function test_article_markup_is_purified_and_title_is_escaped(): void
+    {
+        $post = new \App\Models\WordPress\Post();
+        $post->forceFill([
+            'post_title' => 'Safe <script>alert(1)</script>',
+            'post_content' => '<p>Текст</p><script>alert(1)</script><img src="/uploads/photo.jpg" onerror="alert(1)">',
+            'post_date' => now(),
+        ]);
+        $post->setRelation('categories', collect());
+        $post->setRelation('tags', collect());
+
+        $html = view('frontend.gorod.post', ['post' => $post])->render();
+
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringNotContainsString('onerror', $html);
+        $this->assertStringContainsString('Safe &lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringContainsString('Текст', $html);
+    }
+
+    public function test_gorod_pages_can_be_indexed_only_when_staging_noindex_is_off(): void
+    {
+        config([
+            'site.noindex' => false,
+            'app.url' => 'http://localhost',
+        ]);
+
+        $this->get('http://localhost/')
+            ->assertOk()
+            ->assertSee('name="robots" content="index, follow"', false);
+
+        config(['site.noindex' => true]);
+
+        $this->get('http://localhost/')
+            ->assertOk()
+            ->assertSee('noindex, nofollow', false);
+    }
+
+    public function test_notame_homepage_metadata_and_nested_category_stay_unchanged(): void
+    {
+        $homepage = file_get_contents(resource_path('views/frontend/index.blade.php'));
+        $this->assertStringContainsString('Нота Миру - Новости звезд шоу-бизнеса, музыки и культуры', $homepage);
+        $this->assertStringContainsString('Последние новости музыки, шоу-бизнеса и культуры.', $homepage);
+
+        config([
+            'site.brand' => 'notame',
+            'site.noindex' => false,
+        ]);
+
+        $this->withoutExceptionHandling();
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $this->get('/category/music/rock/');
+    }
 }

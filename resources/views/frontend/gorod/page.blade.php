@@ -8,7 +8,11 @@
 </div>
 <div class="gorod-wrap gorod-split">
     <div class="gorod-page-body">
-        {!! $body !!}
+        @if(isset($page))
+            {!! \App\Helpers\ContentHelper::getContent($page) !!}
+        @else
+            {!! \App\Helpers\HtmlPurifierHelper::clean($body ?? '') !!}
+        @endif
     </div>
     @include('frontend.gorod.partials.sidebar')
 </div>

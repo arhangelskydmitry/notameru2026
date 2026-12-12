@@ -26,8 +26,13 @@ class PublishScheduledPosts
             try {
                 $this->scheduledPostPublisher->publishDuePosts();
                 $this->maxAutoPoster->postLatestIfDue();
-            } catch (\Throwable) {
-                // Staging can render the public journal before the WordPress database is imported.
+            } catch (\Throwable $e) {
+                // Gorod staging can render the public journal before the WordPress database is imported.
+                if (\App\Support\SiteContext::isGorod() || \App\Support\SiteContext::shouldNoIndex()) {
+                    report($e);
+                } else {
+                    throw $e;
+                }
             }
         }
 

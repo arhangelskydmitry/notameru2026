@@ -24,6 +24,24 @@ class GorodJournal
         return array_key_exists($slug, (array) config('gorod.sections', []));
     }
 
+    public static function nestedSectionKnown(string $parent, string $child): bool
+    {
+        foreach (self::menu() as $item) {
+            $parentPath = trim((string) ($item['url'] ?? ''), '/');
+            if ($parentPath !== 'category/' . $parent) {
+                continue;
+            }
+
+            foreach ($item['children'] ?? [] as $menuChild) {
+                if (trim((string) ($menuChild['url'] ?? ''), '/') === 'category/' . $parent . '/' . $child) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public static function postUrl(Post $post): string
     {
         $category = optional(optional($post->categories)->first())->term;

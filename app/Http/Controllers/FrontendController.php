@@ -233,7 +233,7 @@ class FrontendController extends Controller
                 if (\App\Support\SiteContext::isGorod()) {
                     return view('frontend.gorod.page', [
                         'title' => $page->post_title,
-                        'body' => $page->post_content,
+                        'page' => $page,
                     ]);
                 }
 
@@ -308,10 +308,15 @@ class FrontendController extends Controller
     public function category(string $slug, ?string $child = null)
     {
         if (\App\Support\SiteContext::isGorod()) {
-            $sectionSlug = $child ?: $slug;
-            if (! \App\Support\GorodJournal::sectionKnown($sectionSlug) && ! \App\Support\GorodJournal::sectionKnown($slug)) {
+            if ($child) {
+                if (! \App\Support\GorodJournal::nestedSectionKnown($slug, $child)) {
+                    return $this->notFound();
+                }
+            } elseif (! \App\Support\GorodJournal::sectionKnown($slug)) {
                 return $this->notFound();
             }
+
+            $sectionSlug = $child ?: $slug;
 
             $page = max(1, (int) request('page', 1));
             $perPage = 10;
@@ -325,6 +330,10 @@ class FrontendController extends Controller
                 'page' => $page,
                 'pages' => max(1, (int) ceil($total / $perPage)),
             ]);
+        }
+
+        if ($child) {
+            abort(404);
         }
 
         $category = TermTaxonomy::where('taxonomy', 'category')
@@ -507,7 +516,7 @@ class FrontendController extends Controller
         if (\App\Support\SiteContext::isGorod()) {
             return view('frontend.gorod.page', [
                 'title' => $page->post_title,
-                'body' => $page->post_content,
+                'page' => $page,
             ]);
         }
 
@@ -521,6 +530,10 @@ class FrontendController extends Controller
     {
         if (\App\Support\SiteContext::isGorod()) {
             return view('frontend.gorod.editorial');
+        }
+
+        if (request()->is('redakciya')) {
+            return $this->post('redakciya');
         }
 
         return view('frontend.editorial');
