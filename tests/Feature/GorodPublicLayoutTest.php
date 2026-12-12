@@ -177,4 +177,158 @@ class GorodPublicLayoutTest extends TestCase
         $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
         $this->get('/category/music/rock/');
     }
+
+    public function test_archive_pager_stays_on_the_archive_url(): void
+    {
+        $html = view('frontend.gorod.category', [
+            'title' => 'мода',
+            'path' => 'moda',
+            'pagerBase' => 'https://notame.pro/tag/moda/',
+            'posts' => collect(),
+            'page' => 1,
+            'pages' => 2,
+        ])->render();
+
+        $this->assertStringContainsString('https://notame.pro/tag/moda/?page=2', $html);
+        $this->assertStringNotContainsString('/category/moda/', $html);
+    }
+
+    public function test_gorod_archives_show_older_posts_on_later_pages(): void
+    {
+        $database = database_path('testing-gorod-archives.sqlite');
+        @unlink($database);
+        touch($database);
+
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => $database,
+            'database.connections.wordpress' => [
+                'driver' => 'sqlite',
+                'database' => $database,
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+        ]);
+        \Illuminate\Support\Facades\DB::purge('sqlite');
+        \Illuminate\Support\Facades\DB::purge('wordpress');
+
+        $schema = \Illuminate\Support\Facades\Schema::connection('wordpress');
+        $schema->create('wp_posts', function ($table) {
+            $table->integer('ID');
+            $table->integer('post_author')->default(1);
+            $table->dateTime('post_date');
+            $table->text('post_content')->nullable();
+            $table->string('post_title');
+            $table->text('post_excerpt')->nullable();
+            $table->string('post_status');
+            $table->string('post_name');
+            $table->string('post_type');
+        });
+        $schema->create('wp_postmeta', function ($table) {
+            $table->increments('meta_id');
+            $table->integer('post_id');
+            $table->string('meta_key')->nullable();
+            $table->text('meta_value')->nullable();
+        });
+        $schema->create('wp_terms', function ($table) {
+            $table->integer('term_id');
+            $table->string('name');
+            $table->string('slug');
+        });
+        $schema->create('wp_term_taxonomy', function ($table) {
+            $table->integer('term_taxonomy_id');
+            $table->integer('term_id');
+            $table->string('taxonomy');
+        });
+        $schema->create('wp_term_relationships', function ($table) {
+            $table->integer('object_id');
+            $table->integer('term_taxonomy_id');
+        });
+
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_terms')->insert([
+            'term_id' => 1,
+            'name' => 'Мода',
+            'slug' => 'moda',
+        ]);
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_term_taxonomy')->insert([
+            'term_taxonomy_id' => 1,
+            'term_id' => 1,
+            'taxonomy' => 'post_tag',
+        ]);
+
+        for ($i = 1; $i <= 21; $i++) {
+            \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_posts')->insert([
+                'ID' => $i,
+                'post_author' => 7,
+                'post_date' => sprintf('2024-05-%02d 10:00:00', min($i, 28)),
+                'post_content' => 'Текст ' . $i,
+                'post_title' => 'Материал ' . $i,
+                'post_excerpt' => 'Анонс ' . $i,
+                'post_status' => 'publish',
+                'post_name' => 'material-' . $i,
+                'post_type' => 'post',
+            ]);
+            \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_term_relationships')->insert([
+                'object_id' => $i,
+                'term_taxonomy_id' => 1,
+            ]);
+        }
+
+        $this->assertSame(
+            ['Материал 11', 'Материал 10', 'Материал 9', 'Материал 8', 'Материал 7', 'Материал 6', 'Материал 5', 'Материал 4', 'Материал 3', 'Материал 2'],
+            \App\Support\GorodJournal::byTag('moda', 10, 2)->pluck('post_title')->all()
+        );
+        $this->assertSame(['Материал 1'], \App\Support\GorodJournal::inPeriod('2024', null, 20, 2)->pluck('post_title')->all());
+        $this->assertSame(
+            ['Материал 6', 'Материал 5', 'Материал 4', 'Материал 3', 'Материал 2', 'Материал 1'],
+            \App\Support\GorodJournal::search('Материал', 15, 2)->pluck('post_title')->all()
+        );
+
+        $this->get('https://notame.pro/tag/moda/?page=2')
+            ->assertOk()
+            ->assertSee('Материал 2', false)
+            ->assertSee('/tag/moda/?page=1', false)
+            ->assertDontSee('/category/moda/', false);
+
+        $this->get('https://notame.pro/author/7/?page=2')
+            ->assertOk()
+            ->assertSee('Материал 2', false)
+            ->assertSee('/author/7/?page=1', false);
+
+        $this->get('https://notame.pro/archive/2024/?page=2')
+            ->assertOk()
+            ->assertSee('Материал 1', false)
+            ->assertSee('/archive/2024/?page=1', false);
+
+        $this->get('https://notame.pro/archive/2024/05/?page=2')
+            ->assertOk()
+            ->assertSee('Материал 1', false)
+            ->assertSee('/archive/2024/05/?page=1', false);
+
+        $this->get('https://notame.pro/search?s=Материал&page=2')
+            ->assertOk()
+            ->assertSee('Материал 1', false)
+            ->assertSee('page=1', false);
+
+        for ($i = 101; $i <= 121; $i++) {
+            \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_posts')->insert([
+                'ID' => $i,
+                'post_author' => 8,
+                'post_date' => '2024-06-15 10:00:00',
+                'post_content' => 'День ' . $i,
+                'post_title' => 'День ' . $i,
+                'post_excerpt' => 'День ' . $i,
+                'post_status' => 'publish',
+                'post_name' => 'day-' . $i,
+                'post_type' => 'post',
+            ]);
+        }
+
+        $this->get('https://notame.pro/date/2024-06-15/?page=2')
+            ->assertOk()
+            ->assertSee('День 101', false)
+            ->assertSee('/date/2024-06-15/?page=1', false);
+
+        @unlink($database);
+    }
 }

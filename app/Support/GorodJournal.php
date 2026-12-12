@@ -175,68 +175,140 @@ class GorodJournal
         }
     }
 
-    public static function byTag(string $slug, int $limit = 10): Collection
+    public static function byTag(string $slug, int $limit = 10, int $page = 1): Collection
     {
         return self::query(fn () => Post::publiclyVisible()
             ->whereHas('tags.term', fn ($q) => $q->where('slug', $slug))
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
     }
 
-    public static function byAuthor($id, int $limit = 10): Collection
+    public static function tagCount(string $slug): int
+    {
+        try {
+            return Post::publiclyVisible()
+                ->whereHas('tags.term', fn ($q) => $q->where('slug', $slug))
+                ->count();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function byAuthor($id, int $limit = 10, int $page = 1): Collection
     {
         return self::query(fn () => Post::publiclyVisible()
             ->where('post_author', $id)
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
     }
 
-    public static function onDate(string $date, int $limit = 20): Collection
+    public static function authorCount($id): int
+    {
+        try {
+            return Post::publiclyVisible()->where('post_author', $id)->count();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function onDate(string $date, int $limit = 20, int $page = 1): Collection
     {
         return self::query(fn () => Post::publiclyVisible()
             ->whereDate('post_date', $date)
             ->with(['categories.term', 'tags.term', 'meta'])
             ->orderBy('post_date', 'desc')
+            ->skip(max(0, ($page - 1) * $limit))
             ->limit($limit)
             ->get());
     }
 
-    public static function inPeriod(?string $year = null, ?string $month = null, int $limit = 20): Collection
+    public static function dateCount(string $date): int
     {
-        return self::query(function () use ($year, $month, $limit) {
-            $query = Post::publiclyVisible()
-                ->with(['categories.term', 'tags.term', 'meta'])
-                ->orderBy('post_date', 'desc');
-            if ($year) {
-                $query->whereYear('post_date', $year);
-            }
-            if ($month) {
-                $query->whereMonth('post_date', $month);
-            }
+        try {
+            return Post::publiclyVisible()->whereDate('post_date', $date)->count();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
 
-            return $query->limit($limit)->get();
+    public static function inPeriod(?string $year = null, ?string $month = null, int $limit = 20, int $page = 1): Collection
+    {
+        return self::query(function () use ($year, $month, $limit, $page) {
+            $query = self::periodQuery($year, $month);
+
+            return $query->skip(max(0, ($page - 1) * $limit))->limit($limit)->get();
         });
     }
 
-    public static function search(string $query, int $limit = 15): Collection
+    public static function periodCount(?string $year = null, ?string $month = null): int
+    {
+        try {
+            return self::periodQuery($year, $month)->count();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function search(string $query, int $limit = 15, int $page = 1): Collection
     {
         if ($query === '') {
             return collect();
         }
 
-        return self::query(fn () => Post::publiclyVisible()
+        return self::query(fn () => self::searchQuery($query)
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc')
+            ->skip(max(0, ($page - 1) * $limit))
+            ->limit($limit)
+            ->get());
+    }
+
+    public static function searchCount(string $query): int
+    {
+        if ($query === '') {
+            return 0;
+        }
+
+        try {
+            return self::searchQuery($query)->count();
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    public static function pageCount(int $total, int $perPage): int
+    {
+        return max(1, (int) ceil($total / max(1, $perPage)));
+    }
+
+    protected static function periodQuery(?string $year, ?string $month)
+    {
+        $query = Post::publiclyVisible()
+            ->with(['categories.term', 'tags.term', 'meta'])
+            ->orderBy('post_date', 'desc');
+        if ($year) {
+            $query->whereYear('post_date', $year);
+        }
+        if ($month) {
+            $query->whereMonth('post_date', $month);
+        }
+
+        return $query;
+    }
+
+    protected static function searchQuery(string $query)
+    {
+        return Post::publiclyVisible()
             ->where(function ($q) use ($query) {
                 $q->where('post_title', 'like', '%' . $query . '%')
                     ->orWhere('post_content', 'like', '%' . $query . '%');
-            })
-            ->with(['categories.term', 'tags.term', 'meta'])
-            ->orderBy('post_date', 'desc')
-            ->limit($limit)
-            ->get());
+            });
     }
 
     protected static function query(callable $callback): Collection

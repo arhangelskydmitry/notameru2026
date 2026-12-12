@@ -27,12 +27,16 @@
             @endforelse
         </div>
         @if($pages > 1)
+            @php
+                $pagerBase = rtrim($pagerBase ?? url('/category/' . $path), '/');
+                $pagerJoin = str_contains($pagerBase, '?') ? '&' : '/?';
+            @endphp
             <nav class="gorod-pager" aria-label="Страницы рубрики">
                 @for($i = 1; $i <= $pages; $i++)
                     @if($i === $page)
                         <span>{{ $i }}</span>
                     @else
-                        <a href="{{ url('/category/' . $path . '/?page=' . $i) }}">{{ $i }}</a>
+                        <a href="{{ $pagerBase . $pagerJoin . 'page=' . $i }}">{{ $i }}</a>
                     @endif
                 @endfor
             </nav>

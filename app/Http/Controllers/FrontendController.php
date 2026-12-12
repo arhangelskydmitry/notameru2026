@@ -390,12 +390,17 @@ class FrontendController extends Controller
     public function tag(string $slug)
     {
         if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 10;
+            $total = \App\Support\GorodJournal::tagCount($slug);
+
             return view('frontend.gorod.category', [
                 'title' => $slug,
                 'path' => $slug,
-                'posts' => \App\Support\GorodJournal::byTag($slug, 10),
-                'page' => 1,
-                'pages' => 1,
+                'pagerBase' => url('/tag/' . $slug . '/'),
+                'posts' => \App\Support\GorodJournal::byTag($slug, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
             ]);
         }
 
@@ -450,9 +455,15 @@ class FrontendController extends Controller
         $query = trim((string) ($request->get('q', $request->get('s', ''))));
 
         if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 15;
+            $total = \App\Support\GorodJournal::searchCount($query);
+
             return view('frontend.gorod.search', [
-                'posts' => \App\Support\GorodJournal::search($query),
+                'posts' => \App\Support\GorodJournal::search($query, $perPage, $page),
                 'query' => $query,
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
             ]);
         }
 
@@ -482,12 +493,17 @@ class FrontendController extends Controller
     public function author($id)
     {
         if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 10;
+            $total = \App\Support\GorodJournal::authorCount($id);
+
             return view('frontend.gorod.category', [
                 'title' => 'автор',
                 'path' => 'author/' . $id,
-                'posts' => \App\Support\GorodJournal::byAuthor($id, 10),
-                'page' => 1,
-                'pages' => 1,
+                'pagerBase' => url('/author/' . $id . '/'),
+                'posts' => \App\Support\GorodJournal::byAuthor($id, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
             ]);
         }
         $author = \App\Models\WordPress\User::findOrFail($id);
@@ -674,12 +690,17 @@ class FrontendController extends Controller
         }
 
         if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 20;
+            $total = \App\Support\GorodJournal::dateCount($date);
+
             return view('frontend.gorod.category', [
                 'title' => $date,
                 'path' => $date,
-                'posts' => \App\Support\GorodJournal::onDate($date),
-                'page' => 1,
-                'pages' => 1,
+                'pagerBase' => url('/date/' . $date . '/'),
+                'posts' => \App\Support\GorodJournal::onDate($date, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
             ]);
         }
         
@@ -809,12 +830,17 @@ class FrontendController extends Controller
     public function postsByYear($year)
     {
         if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 20;
+            $total = \App\Support\GorodJournal::periodCount((string) $year);
+
             return view('frontend.gorod.category', [
                 'title' => $year,
                 'path' => (string) $year,
-                'posts' => \App\Support\GorodJournal::inPeriod((string) $year),
-                'page' => 1,
-                'pages' => 1,
+                'pagerBase' => url('/archive/' . $year . '/'),
+                'posts' => \App\Support\GorodJournal::inPeriod((string) $year, null, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
             ]);
         }
 
@@ -860,12 +886,17 @@ class FrontendController extends Controller
     public function postsByYearMonth($year, $month)
     {
         if (\App\Support\SiteContext::isGorod()) {
+            $page = max(1, (int) request('page', 1));
+            $perPage = 20;
+            $total = \App\Support\GorodJournal::periodCount((string) $year, (string) $month);
+
             return view('frontend.gorod.category', [
                 'title' => $year . '-' . $month,
                 'path' => $year . '-' . $month,
-                'posts' => \App\Support\GorodJournal::inPeriod((string) $year, (string) $month),
-                'page' => 1,
-                'pages' => 1,
+                'pagerBase' => url('/archive/' . $year . '/' . $month . '/'),
+                'posts' => \App\Support\GorodJournal::inPeriod((string) $year, (string) $month, $perPage, $page),
+                'page' => $page,
+                'pages' => \App\Support\GorodJournal::pageCount($total, $perPage),
             ]);
         }
 

@@ -22,6 +22,17 @@
                 <p class="gorod-empty">{{ $query === '' ? 'Введите запрос.' : 'Ничего не найдено.' }}</p>
             @endforelse
         </div>
+        @if(($pages ?? 1) > 1)
+            <nav class="gorod-pager" aria-label="Страницы поиска">
+                @for($i = 1; $i <= $pages; $i++)
+                    @if($i === $page)
+                        <span>{{ $i }}</span>
+                    @else
+                        <a href="{{ route('search', ['s' => $query, 'page' => $i]) }}">{{ $i }}</a>
+                    @endif
+                @endfor
+            </nav>
+        @endif
     </div>
     @include('frontend.gorod.partials.sidebar')
 </div>
