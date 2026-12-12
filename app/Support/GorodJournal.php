@@ -14,6 +14,16 @@ class GorodJournal
         return (array) config('gorod.menu', []);
     }
 
+    public static function menuUrl(string $path): string
+    {
+        $path = '/' . trim($path, '/');
+        if ($path === '/') {
+            return url('/');
+        }
+
+        return rtrim(url($path), '/') . '/';
+    }
+
     public static function sectionTitle(string $slug): string
     {
         return (string) (config('gorod.sections.' . $slug) ?: $slug);
@@ -45,10 +55,10 @@ class GorodJournal
     public static function postUrl(Post $post): string
     {
         $category = optional(optional($post->categories)->first())->term;
-        $slug = $category->slug ?? 'uncategorized';
+        $slug = trim((string) ($category->slug ?? ''));
         $date = $post->post_date;
 
-        if (! $date) {
+        if ($slug === '' || ! $date) {
             return url('/' . $post->post_name);
         }
 

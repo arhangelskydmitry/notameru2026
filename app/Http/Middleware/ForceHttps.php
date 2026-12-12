@@ -44,8 +44,7 @@ class ForceHttps
         
         // Проверяем, что запрос не через HTTPS
         if (!$request->secure()) {
-            // Редирект на HTTPS (301 - постоянный)
-            return redirect()->secure($request->getRequestUri(), 301);
+            return $this->httpsRedirect($request);
         }
         
         // Продолжаем обработку
@@ -61,5 +60,15 @@ class ForceHttps
         }
         
         return $response;
+    }
+
+    public function httpsRedirect(Request $request): Response
+    {
+        // Gorod staging keeps the live trailing-slash URL through the HTTPS redirect.
+        if (\App\Support\SiteContext::isGorod() || \App\Support\SiteContext::isStagingHost($request->getHost())) {
+            return redirect()->away('https://' . $request->getHttpHost() . $request->getRequestUri(), 301);
+        }
+
+        return redirect()->secure($request->getRequestUri(), 301);
     }
 }

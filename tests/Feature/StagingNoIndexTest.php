@@ -57,7 +57,8 @@ class StagingNoIndexTest extends TestCase
         $htaccess = file_get_contents(public_path('.htaccess'));
         $this->assertIsString($htaccess);
         $this->assertStringContainsString('RewriteRule ^(robots\\.txt|sitemap\\.xml)$ index.php [L]', $htaccess);
-        $this->assertStringContainsString('https://notame.pro%1', $htaccess);
+        $this->assertStringNotContainsString('https://notame.pro%1', $htaccess);
+        $this->assertStringContainsString('https://notame.ru%1', $htaccess);
     }
 
     public function test_site_noindex_flag_closes_any_host(): void

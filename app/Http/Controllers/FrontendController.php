@@ -295,6 +295,10 @@ class FrontendController extends Controller
             return optional($taxonomy->term)->slug === $category;
         });
 
+        if (! $matchesCategory && $category === 'uncategorized' && $post->categories->isEmpty()) {
+            $matchesCategory = true;
+        }
+
         if (! $matchesCategory) {
             return \App\Support\SiteContext::isGorod() ? $this->notFound() : abort(404);
         }

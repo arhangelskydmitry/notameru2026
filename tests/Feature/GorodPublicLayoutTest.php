@@ -29,6 +29,7 @@ class GorodPublicLayoutTest extends TestCase
         $response->assertSee('НОВОСТИ ШОУ-БИЗНЕСА', false);
         $response->assertSee('ПРЕМЬЕРЫ И РЕЛИЗЫ', false);
         $response->assertSee('Рекомендуем', false);
+        $response->assertSee('/category/moda-stile/', false);
         $response->assertSee('gorod-magazine.css', false);
         $response->assertDontSee('Нота Миру', false);
         $response->assertSee('noindex, nofollow', false);
@@ -330,5 +331,171 @@ class GorodPublicLayoutTest extends TestCase
             ->assertSee('/date/2024-06-15/?page=1', false);
 
         @unlink($database);
+    }
+
+    public function test_uncategorized_posts_link_to_the_slug_url(): void
+    {
+        $post = new \App\Models\WordPress\Post();
+        $post->forceFill([
+            'post_name' => 'bez-rubriki',
+            'post_date' => now(),
+        ]);
+        $post->setRelation('categories', collect());
+
+        $uncategorizedUrl = \App\Support\GorodJournal::postUrl($post);
+        $this->assertStringEndsWith('/bez-rubriki', $uncategorizedUrl);
+        $this->assertStringNotContainsString('uncategorized', $uncategorizedUrl);
+
+        $category = new \App\Models\WordPress\Term();
+        $category->slug = 'moda-stile';
+        $taxonomy = new \App\Models\WordPress\TermTaxonomy();
+        $taxonomy->setRelation('term', $category);
+        $post->setRelation('categories', collect([$taxonomy]));
+
+        $categorizedUrl = rtrim(\App\Support\GorodJournal::postUrl($post), '/');
+        $this->assertStringEndsWith(
+            '/moda-stile/' . now()->format('Y/m/d') . '/bez-rubriki',
+            $categorizedUrl
+        );
+    }
+
+    public function test_dated_uncategorized_article_url_still_opens(): void
+    {
+        $database = database_path('testing-gorod-uncategorized.sqlite');
+        @unlink($database);
+        touch($database);
+
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => $database,
+            'database.connections.wordpress' => [
+                'driver' => 'sqlite',
+                'database' => $database,
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+        ]);
+        \Illuminate\Support\Facades\DB::purge('sqlite');
+        \Illuminate\Support\Facades\DB::purge('wordpress');
+
+        $schema = \Illuminate\Support\Facades\Schema::connection('wordpress');
+        $schema->create('wp_posts', function ($table) {
+            $table->integer('ID');
+            $table->integer('post_author')->default(1);
+            $table->dateTime('post_date');
+            $table->text('post_content')->nullable();
+            $table->string('post_title');
+            $table->text('post_excerpt')->nullable();
+            $table->string('post_status');
+            $table->string('post_name');
+            $table->string('post_type');
+        });
+        $schema->create('wp_postmeta', function ($table) {
+            $table->increments('meta_id');
+            $table->integer('post_id');
+            $table->string('meta_key')->nullable();
+            $table->text('meta_value')->nullable();
+        });
+        $schema->create('wp_terms', function ($table) {
+            $table->integer('term_id');
+            $table->string('name');
+            $table->string('slug');
+        });
+        $schema->create('wp_term_taxonomy', function ($table) {
+            $table->integer('term_taxonomy_id');
+            $table->integer('term_id');
+            $table->string('taxonomy');
+        });
+        $schema->create('wp_term_relationships', function ($table) {
+            $table->integer('object_id');
+            $table->integer('term_taxonomy_id');
+        });
+        $schema->create('wp_users', function ($table) {
+            $table->integer('ID');
+            $table->string('display_name')->nullable();
+            $table->string('user_nicename')->nullable();
+        });
+
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_users')->insert([
+            'ID' => 1,
+            'display_name' => 'Редакция',
+            'user_nicename' => 'redakciya',
+        ]);
+        \Illuminate\Support\Facades\DB::connection('wordpress')->table('wp_posts')->insert([
+            'ID' => 41,
+            'post_author' => 1,
+            'post_date' => '2024-03-04 10:00:00',
+            'post_content' => '<p>Текст без рубрики</p>',
+            'post_title' => 'Материал без рубрики',
+            'post_excerpt' => 'Анонс',
+            'post_status' => 'publish',
+            'post_name' => 'bez-rubriki',
+            'post_type' => 'post',
+        ]);
+
+        $this->get('https://notame.pro/bez-rubriki')
+            ->assertOk()
+            ->assertSee('Материал без рубрики', false)
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+
+        $this->get('https://notame.pro/uncategorized/2024/03/04/bez-rubriki/')
+            ->assertOk()
+            ->assertSee('Материал без рубрики', false);
+
+        @unlink($database);
+    }
+
+    public function test_notame_pro_keeps_trailing_slash_urls(): void
+    {
+        $htaccess = file_get_contents(public_path('.htaccess'));
+
+        $this->assertStringNotContainsString('https://notame.pro%1', $htaccess);
+        $this->assertStringContainsString('https://notame.ru%1', $htaccess);
+        $this->assertStringContainsString('RewriteRule ^(robots\\.txt|sitemap\\.xml)$ index.php [L]', $htaccess);
+
+        $this->get('https://notame.pro/category/moda-stile/')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+
+        $request = \Illuminate\Http\Request::create('http://notame.pro/category/moda-stile/', 'GET');
+        $response = (new \App\Http\Middleware\ForceHttps())->httpsRedirect($request);
+        $this->assertSame(301, $response->getStatusCode());
+        $this->assertSame('https://notame.pro/category/moda-stile/', $response->headers->get('Location'));
+    }
+
+    public function test_publish_failure_does_not_skip_max_auto_post_on_gorod_staging(): void
+    {
+        $this->withMiddleware(\App\Http\Middleware\PublishScheduledPosts::class);
+
+        $publisher = \Mockery::mock(\App\Services\ScheduledPostPublisher::class);
+        $publisher->shouldReceive('publishDuePosts')->once()->andThrow(new \RuntimeException('publish failed'));
+        $max = \Mockery::mock(\App\Services\MaxAutoPoster::class);
+        $max->shouldReceive('postLatestIfDue')->once();
+        $this->app->instance(\App\Services\ScheduledPostPublisher::class, $publisher);
+        $this->app->instance(\App\Services\MaxAutoPoster::class, $max);
+
+        $this->get('https://notame.pro/')
+            ->assertOk()
+            ->assertSee('GOROD MAGAZINE', false);
+    }
+
+    public function test_publish_failure_still_surfaces_on_an_indexable_notame_host(): void
+    {
+        $this->withMiddleware(\App\Http\Middleware\PublishScheduledPosts::class);
+        config([
+            'site.brand' => 'notame',
+            'site.noindex' => true,
+        ]);
+
+        $publisher = \Mockery::mock(\App\Services\ScheduledPostPublisher::class);
+        $publisher->shouldReceive('publishDuePosts')->once()->andThrow(new \RuntimeException('publish failed'));
+        $max = \Mockery::mock(\App\Services\MaxAutoPoster::class);
+        $max->shouldReceive('postLatestIfDue')->never();
+        $this->app->instance(\App\Services\ScheduledPostPublisher::class, $publisher);
+        $this->app->instance(\App\Services\MaxAutoPoster::class, $max);
+
+        $this->withoutExceptionHandling();
+        $this->expectException(\RuntimeException::class);
+        $this->get('http://localhost/');
     }
 }

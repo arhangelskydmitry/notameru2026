@@ -41,11 +41,11 @@
                             }
                         @endphp
                         <li class="{{ $current ? 'is-current' : '' }}">
-                            <a href="{{ url($item['url']) }}">{{ $item['label'] }}@if(!empty($item['children'])) <span class="gorod-caret" aria-hidden="true">▾</span>@endif</a>
+                            <a href="{{ \App\Support\GorodJournal::menuUrl($item['url']) }}">{{ $item['label'] }}@if(!empty($item['children'])) <span class="gorod-caret" aria-hidden="true">▾</span>@endif</a>
                             @if(!empty($item['children']))
                                 <ul>
                                     @foreach($item['children'] as $child)
-                                        <li><a href="{{ url($child['url']) }}">{{ $child['label'] }}</a></li>
+                                        <li><a href="{{ \App\Support\GorodJournal::menuUrl($child['url']) }}">{{ $child['label'] }}</a></li>
                                     @endforeach
                                 </ul>
                             @endif

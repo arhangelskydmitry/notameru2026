@@ -468,7 +468,16 @@ img { max-width: 100%; height: auto; display: block; }
     .gorod-header-row, .gorod-header-aside { flex-direction: column; align-items: stretch; }
     .gorod-search { justify-content: center; }
     .gorod-social { justify-content: center; }
+    body.gorod-menu-open::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.28);
+        z-index: 30;
+    }
     .gorod-menu-toggle {
+        position: relative;
+        z-index: 50;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -490,7 +499,7 @@ img { max-width: 100%; height: auto; display: block; }
     .gorod-nav-list {
         display: none;
         position: fixed;
-        top: 0; left: 0; bottom: 0;
+        top: var(--gorod-drawer-top, 0px); left: 0; bottom: 0;
         width: min(280px, 86vw);
         background: #fff;
         z-index: 40;

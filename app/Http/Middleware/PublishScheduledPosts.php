@@ -23,19 +23,26 @@ class PublishScheduledPosts
             && ! $request->is('notaadmin*')
             && ! $request->is('api/*')
         ) {
-            try {
-                $this->scheduledPostPublisher->publishDuePosts();
-                $this->maxAutoPoster->postLatestIfDue();
-            } catch (\Throwable $e) {
-                // Gorod staging can render the public journal before the WordPress database is imported.
-                if (\App\Support\SiteContext::isGorod() || \App\Support\SiteContext::shouldNoIndex()) {
-                    report($e);
-                } else {
-                    throw $e;
-                }
-            }
+            $this->runPublicJob(fn () => $this->scheduledPostPublisher->publishDuePosts());
+            $this->runPublicJob(fn () => $this->maxAutoPoster->postLatestIfDue());
         }
 
         return $next($request);
+    }
+
+    private function runPublicJob(callable $job): void
+    {
+        try {
+            $job();
+        } catch (\Throwable $e) {
+            // Gorod staging can render the public journal before the WordPress database is imported.
+            if (\App\Support\SiteContext::isGorod() || \App\Support\SiteContext::isStagingHost()) {
+                report($e);
+
+                return;
+            }
+
+            throw $e;
+        }
     }
 }
